@@ -9,9 +9,51 @@ const WALL = 9;
 export interface DomeArt {
   back: HTMLCanvasElement;
   front: HTMLCanvasElement;
-  /** picture pixels per dome unit */
-  k: number;
-  pad: number;
+  /** The front is mostly clear glass. These boxes (x, y, w, h in dome units) hold all of its paint. */
+  parts: number[][];
+}
+
+/** the light on the glass: middle, width, upper and lower end, strength */
+const streaks = (d: Dome) => [[15, 9, 26, d.h * 0.7, 0.3], [28, 3, 40, d.h * 0.5, 0.2], [d.w - 14, 5, d.h * 0.18, d.h * 0.62, 0.18]];
+
+function busyParts(d: Dome): number[][] {
+  const C = 20;
+  const cols = Math.ceil((d.w + PAD * 2) / C);
+  const rows = Math.ceil((d.h + TOP + PAD) / C);
+  const on = Array.from({ length: rows }, () => new Uint8Array(cols));
+  const mark = (x0: number, y0: number, x1: number, y1: number) => {
+    const at = (v: number, shift: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor((v + shift) / C)));
+    for (let y = at(y0, TOP, rows); y <= at(y1, TOP, rows); y++) on[y].fill(1, at(x0, PAD, cols), at(x1, PAD, cols) + 1);
+  };
+  d.glass.slice(1).forEach(([bx, by], i) => {
+    const [ax, ay] = d.glass[i];
+    const n = Math.ceil(Math.hypot(bx - ax, by - ay) / C) || 1;
+    for (let j = 0; j < n; j++) {
+      const x = [ax + ((bx - ax) * j) / n, ax + ((bx - ax) * (j + 1)) / n];
+      const y = [ay + ((by - ay) * j) / n, ay + ((by - ay) * (j + 1)) / n];
+      mark(Math.min(...x) - WALL - 3, Math.min(...y) - WALL - 3, Math.max(...x) + WALL + 3, Math.max(...y) + WALL + 3);
+    }
+  });
+  for (const [x, w, y0, y1] of streaks(d)) mark(x - w / 2 - 1, y0, x + w / 2 + 1, y1);
+  mark(-WALL - 9, -4, d.w + WALL + 9, 15);
+  // neighbours in a row become one box, and so do equal boxes in rows that touch
+  const parts: number[][] = [];
+  let above: number[][] = [];
+  on.forEach((row, y) => {
+    const now: number[][] = [];
+    for (let x = 0; x < cols; x++) {
+      if (!row[x]) continue;
+      const from = x;
+      while (x < cols && row[x]) x++;
+      const same = above.find(b => b[0] === from && b[2] === x - from);
+      if (same) same[3]++;
+      const box = same ?? [from, y, x - from, 1];
+      if (!same) parts.push(box);
+      now.push(box);
+    }
+    above = now;
+  });
+  return parts.map(([x, y, w, h]) => [x * C - PAD, y * C - TOP, Math.min(w * C, d.w + PAD * 2 - x * C), Math.min(h * C, d.h + TOP + PAD - y * C)]);
 }
 
 function trace(g: CanvasRenderingContext2D, p: Poly, close = false) {
@@ -137,7 +179,7 @@ export function paintDome(d: Dome, look: Look, glass: string, rim: [string, stri
   f.beginPath();
   trace(f, d.glass, true);
   f.clip();
-  const streak = (x: number, w: number, y0: number, y1: number, a: number) => {
+  for (const [x, w, y0, y1, a] of streaks(d)) {
     const g = f.createLinearGradient(0, y0, 0, y1);
     g.addColorStop(0, 'rgba(255,255,255,0)');
     g.addColorStop(0.18, `rgba(255,255,255,${a})`);
@@ -149,13 +191,10 @@ export function paintDome(d: Dome, look: Look, glass: string, rim: [string, stri
     f.moveTo(x, y0);
     f.lineTo(x, y1);
     f.stroke();
-  };
-  streak(15, 9, 26, d.h * 0.7, 0.3);
-  streak(28, 3, 40, d.h * 0.5, 0.2);
-  streak(d.w - 14, 5, d.h * 0.18, d.h * 0.62, 0.18);
+  }
   f.restore();
   rimHalf(f, d, rim, false);
-  return { back, front, k, pad: PAD };
+  return { back, front, parts: busyParts(d) };
 }
 
 /** The open top is a flat ellipse: its far half goes behind the pieces, its near half in front. */

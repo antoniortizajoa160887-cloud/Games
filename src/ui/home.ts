@@ -48,7 +48,7 @@ export function home(): Screen {
   const el = h('div', { class: 'screen home' },
     bg, h('div', { class: 'stardust' }, [...Array(14)].map((_, i) => h('i', { style: `left:${(i * 37 + 11) % 97}%;top:${(i * 23 + 5) % 44}%;animation-delay:${-(i * 0.7) % 5}s;--z:${0.5 + ((i * 7) % 10) / 12}` }))),
     pic('sky/c4', 'drift d1'), pic('sky/c7', 'drift d2'),
-    pic('logo', 'logo'), luma, bubble, pic('sky/c2', 'drift d3'),
+    h('i', { class: 'logo' }, pic('logo')), luma, bubble, pic('sky/c2', 'drift d3'),
     topbar(),
     h('div', { class: 'side left' }, chip('icons/missions', t('home.missions'), openMissions, () => missions(profile).filter(m => m.got >= m.n && !m.paid).length), chip('icons/trophy', t('home.trophies'), openTrophies, () => profile.trophies.some(id => !profile.seen.includes('t.' + id)) && TROPHIES.length > 0)),
     h('div', { class: 'side right' }, chip('icons/wheel', t('home.wheel'), openWheel, () => spinsReady(profile)), chip('icons/chest', t('home.chest'), openChest, () => profile.chest >= CHEST_EVERY)),
@@ -96,6 +96,7 @@ export function home(): Screen {
       place();
     }, 5200);
   };
+  luma.addEventListener('animationend', () => luma.classList.remove('hopcat'));
   luma.addEventListener('click', () => {
     sound.play(Math.random() < 0.5 ? 'mew' : 'meow', { rate: 0.95 + Math.random() * 0.2 });
     talk();

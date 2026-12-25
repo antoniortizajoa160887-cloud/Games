@@ -228,7 +228,7 @@ export class FusionGame extends Arcade {
         const r = c * (0.25 + v.tier * 0.0125) * (v.tier === 9 ? 0.86 : 1) * k;
         g.spr(g.get('fx/shadow'), x, y + r * 0.9, r / 60, { sy: 0.36, alpha: 0.6 });
         g.spr(s, x, y, r / s.r, { rot: Math.sin(this.host.t * 1.1 + id) * 0.05 });
-        if (faces) drawFace(g, FACES.space[v.tier - 1], x, y, r, 0, this.over ? 'worry' : p > 0 ? 'joy' : 'open', { blink: this.blink < 0 && id % 3 !== 0 });
+        if (faces) drawFace(g, FACES.space[v.tier - 1], x, y, r, 0, { mood: this.over ? 'worry' : p > 0 ? 'joy' : 'open', blink: this.blink < 0 && id % 3 !== 0 });
       }
     }
   }

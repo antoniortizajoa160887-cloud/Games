@@ -1,7 +1,8 @@
 /* ------------------------------------------------------------ home */
 .home { background: linear-gradient(#22306b, #8f7fc0 55%, #f0b7a6); }
 .home .bg { position: absolute; background: url(/art/bg-home.webp) 0 0 / 100% 100% no-repeat; }
-.logo { position: absolute; left: 50%; top: calc(var(--st) + 5.6rem); width: min(27rem, 40vh); translate: -50% 0; animation: logo 6s ease-in-out infinite; filter: drop-shadow(0 .8rem 1.2rem rgba(16, 20, 66, .45)); }
+.logo { position: absolute; left: 50%; top: calc(var(--st) + 5.6rem); width: min(27rem, 40vh); translate: -50% 0; animation: logo 6s ease-in-out infinite; }
+.logo .pic { width: 100%; filter: drop-shadow(0 .8rem 1.2rem rgba(16, 20, 66, .45)); }
 @keyframes logo { 0%, 100% { transform: rotate(-.8deg); } 50% { transform: translateY(-.6rem) rotate(.8deg); } }
 .stardust i { position: absolute; width: calc(.55rem * var(--z)); height: calc(.55rem * var(--z)); border-radius: 50%; background: radial-gradient(#fff, rgba(255, 255, 255, 0) 70%); animation: twinkle 3.4s infinite; }
 @keyframes twinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.25); } }
@@ -12,7 +13,7 @@
 @keyframes drift { to { transform: translateX(60rem); } }
 .luma { position: absolute; translate: -50% 0; transform-origin: 50% 100%; animation: breathe 3s ease-in-out infinite; cursor: pointer; filter: drop-shadow(0 .4rem .4rem rgba(40, 30, 60, .35)); }
 @keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scaleY(1.025) scaleX(.985); } }
-.luma.hopcat { animation: hopcat .6s var(--ease), breathe 3s .6s ease-in-out infinite; }
+.luma.hopcat { animation: hopcat .6s var(--ease); }
 @keyframes hopcat { 30% { transform: translateY(-1.8rem) scaleY(1.06); } 62% { transform: scaleY(.9) scaleX(1.06); } }
 .bubble { position: absolute; max-width: 19.6rem; padding: 1rem 1.5rem; border-radius: 1.8rem; color: var(--text); background: var(--cream); font: 700 1.55rem/1.2 var(--display); box-shadow: 0 0 0 .22rem #fff, 0 .8rem 2rem rgba(20, 20, 60, .35); opacity: 0; pointer-events: none; transition: opacity .3s; }
 .bubble::after { content: ''; position: absolute; left: 5.6rem; bottom: -.9rem; width: 1.8rem; height: 1.8rem; background: var(--cream); border-radius: 0 0 .5rem 0; transform: rotate(45deg); }
@@ -44,7 +45,7 @@
 /* ------------------------------------------------------------ map */
 .map .scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; background: #101a4a; }
 .map .scroll::-webkit-scrollbar { display: none; }
-.world { position: relative; overflow: clip; }
+.world { position: relative; overflow: clip; content-visibility: auto; }
 .world .sky { position: sticky; top: 0; background: center / cover no-repeat; margin-bottom: -100vh; }
 .world .sky::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(14, 20, 60, .28), rgba(14, 20, 60, .12)); }
 .world.shut .sky::after { background: linear-gradient(rgba(20, 28, 84, .62), rgba(20, 28, 84, .5)); }
@@ -74,7 +75,8 @@
 .node .ship.left { translate: -86% 0; }
 .node.boss.now .ship { bottom: 72%; }
 .gate { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; align-content: end; padding-bottom: 1rem; }
-.gate > .pic { height: 19rem; width: auto; margin-bottom: -2.4rem; animation: float 6s ease-in-out infinite; filter: drop-shadow(0 1rem 1.4rem rgba(8, 12, 44, .5)); }
+.gate > i { margin-bottom: -2.4rem; animation: float 6s ease-in-out infinite; }
+.gate > i .pic { height: 19rem; width: auto; filter: drop-shadow(0 1rem 1.4rem rgba(8, 12, 44, .5)); }
 #screens .world.space .gate { padding-bottom: calc(7rem + var(--sb)); }
 .ribbon { position: relative; padding: .9rem 2.6rem 1rem; border-radius: 1.8rem; text-align: center; color: #fff; background: linear-gradient(#7d92ff, #5068e6); box-shadow: 0 0 0 .3rem #ffe9b5, 0 .5rem 0 .3rem #c98a2c; }
 .ribbon h2 { font-size: 2.3rem; text-shadow: 0 .16rem 0 rgba(20, 28, 90, .5); }
@@ -108,7 +110,9 @@
 
 /* ------------------------------------------------------------ pages with cards */
 .page { background: url(/art/bg-nebula.webp) center / cover, #17225c; }
-.page .scroll { position: absolute; inset: 0; overflow-y: auto; padding: calc(var(--st) + 5.8rem) 1.4rem calc(var(--sb) + 8.4rem); scrollbar-width: none; overscroll-behavior: contain; -webkit-mask: linear-gradient(transparent calc(var(--st) + 4.2rem), #000 calc(var(--st) + 5.8rem)); mask: linear-gradient(transparent calc(var(--st) + 4.2rem), #000 calc(var(--st) + 5.8rem)); }
+.page .scroll { position: absolute; inset: 0; overflow-y: auto; padding: calc(var(--st) + 5.8rem) 1.4rem calc(var(--sb) + 8.4rem); scrollbar-width: none; overscroll-behavior: contain; }
+/* the cards fade out below the top bar: the sky lies over them there (a mask on something that scrolls is slow) */
+.page::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: inherit; -webkit-mask: linear-gradient(#000 calc(var(--st) + 4.2rem), transparent calc(var(--st) + 5.8rem)); mask: linear-gradient(#000 calc(var(--st) + 4.2rem), transparent calc(var(--st) + 5.8rem)); }
 .page .scroll::-webkit-scrollbar { display: none; }
 .title { margin: 1.8rem .4rem 1.1rem; font-size: 2.4rem; color: #fff; text-shadow: 0 .2rem .5rem rgba(10, 14, 50, .5); }
 .title:first-child { margin-top: .4rem; }
@@ -166,8 +170,8 @@
 .pcard.shut { background: rgba(226, 220, 246, .72); }
 .cardsheet h3, .piecesheet h3 { text-align: center; margin: 1.1rem 0 .3rem; font-size: 1.9rem; }
 .cardsheet p + p { margin-top: .6rem; font-style: italic; }
-.piecebig { display: grid; place-items: center; height: 19rem; }
-.piecebig .pic { height: 17rem; width: auto; max-width: 100%; animation: float 3s ease-in-out infinite; filter: drop-shadow(0 1rem 1.2rem rgba(60, 40, 110, .3)); }
+.piecebig { display: grid; place-items: center; height: 19rem; animation: float 3s ease-in-out infinite; }
+.piecebig .pic { height: 17rem; width: auto; max-width: 100%; filter: drop-shadow(0 1rem 1.2rem rgba(60, 40, 110, .3)); }
 .family { display: flex; align-items: center; justify-content: center; gap: .8rem; margin-top: .8rem; font: 800 2.2rem/1 var(--display); }
 .family .pic { width: 4.4rem; }
 

@@ -3,6 +3,7 @@ import { sound, type Track } from '../audio/audio';
 import { clamp01, damp, ease, lerp } from '../core/math';
 import { LEVELS, worldOf, WORLDS } from '../data/levels';
 import type { SkyId } from '../data/sky';
+import { middle } from '../engine/gfx';
 import { legend, t } from '../i18n';
 import { buzz } from '../platform/native';
 import { endRun } from '../save/finish';
@@ -289,7 +290,7 @@ export class LinesGame extends Arcade {
     if (g.has(art)) {
       const s = g.get(art);
       const k = (box.s * 0.98) / Math.max(s.w, s.h);
-      g.spr({ ...s, cx: s.w / 2, cy: s.h / 2 }, box.x + box.s / 2, box.y + box.s / 2, k * (1 + (1 - this.shown) * 0.04), { alpha: 0.07 + this.shown * 0.78 });
+      g.spr(middle(s), box.x + box.s / 2, box.y + box.s / 2, k * (1 + (1 - this.shown) * 0.04), { alpha: 0.07 + this.shown * 0.78 });
     }
     const line = g.get('fx/line');
     const near = new Set(this.solved >= 0 ? [] : d.open());

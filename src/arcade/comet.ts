@@ -3,6 +3,7 @@ import { sound } from '../audio/audio';
 import { clamp01, damp, ease, lerp } from '../core/math';
 import { Rng } from '../core/rng';
 import { drawFace } from '../engine/face';
+import { middle } from '../engine/gfx';
 import { t } from '../i18n';
 import { buzz } from '../platform/native';
 import { profile } from '../save/store';
@@ -233,14 +234,14 @@ export class CometGame extends Arcade {
     if (i.kind === 'star') {
       const s = g.get('icons/star');
       g.spr(g.get('fx/glow'), x, y, (c * 1.05 * pulse) / 64, { tint: 0xffdf80, alpha: 0.6, add: true });
-      g.spr({ ...s, cx: s.w / 2, cy: s.h / 2 }, x, y, (c * 0.98 * pulse) / s.w, { rot: Math.sin(time * 1.7) * 0.16 });
+      g.spr(middle(s), x, y, (c * 0.98 * pulse) / s.w, { rot: Math.sin(time * 1.7) * 0.16 });
       return;
     }
     const last = i.left < 2.5 && Math.sin(i.left * 16) < -0.2;
     const s = g.get(i.kind === 'big' ? 'objects/starlet' : i.kind === 'orb' ? 'objects/orb' : 'objects/capsule');
     g.spr(g.get('fx/glow'), x, y, (c * 1.35 * pulse) / 64, { tint: i.kind === 'orb' ? 0xc9a0ff : 0xffe39a, alpha: 0.7, add: true });
     const k = (c * (i.kind === 'big' ? 1.45 : 1.15) * pulse) / Math.max(s.w, s.h);
-    g.spr({ ...s, cx: s.w / 2, cy: s.h / 2 }, x, y, k, { alpha: last ? 0.35 : 1, rot: beat * 0.1 });
+    g.spr(middle(s), x, y, k, { alpha: last ? 0.35 : 1, rot: beat * 0.1 });
     // a ring that empties
     const dots = 12;
     for (let n = 0; n < dots * clamp01(i.left / STAY); n++) {
@@ -322,7 +323,7 @@ export class CometGame extends Arcade {
     this.twice(hd.x, hd.y, (x, y) => {
       g.spr(g.get('fx/glow'), x, y, (r * 2.1) / 64, { tint: 0x9fe8ff, alpha: 0.65, add: true });
       g.spr(s, x, y, r / s.r, { alpha });
-      if (profile.settings.faces || this.crash >= 0) drawFace(g, FACE, x, y, r, 0, this.crash >= 0 ? 'ouch' : this.grown > 0.35 ? 'joy' : 'open', { lookX: dx * 1.6, lookY: dy * 1.6, alpha });
+      if (profile.settings.faces || this.crash >= 0) drawFace(g, FACE, x, y, r, 0, { mood: this.crash >= 0 ? 'ouch' : this.grown > 0.35 ? 'joy' : 'open', x: dx * 1.6, y: dy * 1.6, alpha });
     });
   }
 

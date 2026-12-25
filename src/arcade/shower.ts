@@ -2,6 +2,7 @@
 import { sound } from '../audio/audio';
 import { clamp01, damp, ease } from '../core/math';
 import { Rng } from '../core/rng';
+import { middle } from '../engine/gfx';
 import { t } from '../i18n';
 import { buzz } from '../platform/native';
 import { clear, h, pic, replay } from '../ui/dom';
@@ -361,7 +362,7 @@ export class ShowerGame extends Arcade {
 
   private cell(kind: number, x: number, y: number, size: number, o: { white?: number; rot?: number; alpha?: number }) {
     const s = this.g.get('blocks/' + kind);
-    this.g.spr({ ...s, cx: s.w / 2, cy: s.h / 2 }, x, y, size / s.w, o);
+    this.g.spr(middle(s), x, y, size / s.w, o);
   }
 
   // ---------------------------------------------------------------- the finger

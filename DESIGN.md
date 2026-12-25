@@ -17,7 +17,7 @@ The night sky went dark. Luma, a moon-cat in a small saucer, collects star-stuff
 | --- | --- |
 | `src/sim` | The dome without pictures: `world.ts` (circle physics), `dome.ts` (shapes), `game.ts` (rules, goals, trouble, bosses), `bot.ts` (test players). Runs in Node. |
 | `src/data` | Tables: pieces, themes, levels, constellations, legends, shop. `sky.ts`, `tuned.ts` and `art.json` are made by tools. |
-| `src/engine` | WebGL sprite painter, particles, faces, code-drawn effects and popup words, the frame loop. |
+| `src/engine` | WebGL sprite painter, particles, faces, code-drawn effects and popup words, the frame loop and what keeps it even (`pace.ts`). |
 | `src/play` | The play screen: `stage.ts` draws a `Game`, `play.ts` reads touches, shows the HUD and hands out results. |
 | `src/arcade` | The Arcade. `rules/` holds each game without pictures (runs in Node), the file next to it draws it, `host.ts` gives all of them the same frame, touches, pause and ending. |
 | `src/ui` | Menus and sheets (plain DOM), the router (`app.ts`), small components. |
@@ -35,6 +35,17 @@ Rules that keep it healthy:
 - A new day (Daily Challenge, missions, free spin) starts when a menu is built (`menu` in `src/ui/app.ts`), at midnight or when the app wakes up, and never in the middle of a game.
 - Sizes: 1rem is 10 px on a phone that is 360 px wide and grows with the screen; `view.u` is the same number for things on the canvas. The game must work from 320 x 568 up to a tablet, with a camera hole at the top.
 - No picture may reach through the glass: fins and rings are inside the physics circle or turn away from the wall (`FIX` in `tools/art/build.py`, `LEFT_SIDE` in `src/data/themes.ts`).
+
+## Smooth on every phone
+
+A phone shows a picture every 8 to 17 ms. Whatever takes longer is seen as a stutter, so the work is done before the game starts, or not at all:
+
+- `enterGame` in `src/ui/app.ts` loads everything behind the closed clouds, and `warm` shows every texture to the graphics chip once. During a game nothing is loaded, painted into a texture or worked out for the first time. A new popup text needs no preparation: `words.ts` keeps an alphabet and not whole words.
+- `Gfx` collects all quads of a picture and sends them in one go. Things that are drawn many times use `put` with a colour from `ink`, so that no objects are left behind for the garbage collector.
+- `pace.ts` watches how evenly the pictures come. A 120 Hz phone that cannot keep up paints every second picture, a slower one paints fewer pixels and sparks. During a game it only goes down, and that costs one picture at most. Back up it goes behind the clouds, after 40 smooth seconds. What it knows about a phone is kept under `stellar-drop-sharpness`.
+- Menus and HUD: what moves all the time only changes `transform` and `opacity` (see the note in `base.css`), nothing moves while nobody can see it, texts are written only when they change (`write`), and no code asks the page for sizes during a game.
+- The small sounds are made in a thread of their own (`src/audio/maker.ts`), or a little at a time where that is not allowed.
+- The published APK is a release build. Android runs an app that can be debugged much slower.
 
 ## Balance
 

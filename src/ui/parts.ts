@@ -126,8 +126,13 @@ export function skyMap(id: SkyId, cls = '', opts: { lit?: boolean; draw?: boolea
   return el;
 }
 
+interface Ring { x: number; y: number; r: number }
+const rings = new Map<object, Ring>();
+
 /** The smallest circle around some points: it steps towards the farthest one, a little less each time. */
-function around(points: readonly (readonly number[])[]) {
+function around(points: readonly (readonly number[])[]): Ring {
+  const known = rings.get(points);
+  if (known) return known;
   let [x, y] = points[0];
   let r = 0;
   for (let i = 2; i < 200; i++) {
@@ -140,7 +145,9 @@ function around(points: readonly (readonly number[])[]) {
     x += (far[0] - x) / i;
     y += (far[1] - y) / i;
   }
-  return { x, y, r };
+  const ring = { x, y, r };
+  rings.set(points, ring);
+  return ring;
 }
 
 function spark(r: number): string {

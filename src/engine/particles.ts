@@ -1,4 +1,4 @@
-import type { Gfx, Sprite } from './gfx';
+import { type Gfx, ink, type Sprite } from './gfx';
 
 /** One little thing that flies, turns and fades. */
 export interface Bit {
@@ -32,11 +32,28 @@ export class Particles {
   private pool: Bit[] = [];
   constructor(private g: Gfx) {}
 
-  add(sprite: string, x: number, y: number, o: Partial<Bit>) {
-    if (this.list.length >= MAX) return;
+  add(sprite: string, x: number, y: number, o: Partial<Bit>): Bit | null {
+    if (this.list.length >= MAX) return null;
     const b = this.pool.pop() ?? ({} as Bit);
-    Object.assign(b, { s: this.g.get(sprite), x, y, vx: 0, vy: 0, g: 0, drag: 0, life: 0.6, age: 0, size: 6, end: 0.2, rot: 0, spin: 0, tint: 0xffffff, alpha: 1, add: false, delay: 0 }, o);
+    b.s = this.g.get(sprite);
+    b.x = x;
+    b.y = y;
+    b.vx = o.vx ?? 0;
+    b.vy = o.vy ?? 0;
+    b.g = o.g ?? 0;
+    b.drag = o.drag ?? 0;
+    b.life = o.life ?? 0.6;
+    b.age = 0;
+    b.size = o.size ?? 6;
+    b.end = o.end ?? 0.2;
+    b.rot = o.rot ?? 0;
+    b.spin = o.spin ?? 0;
+    b.tint = o.tint ?? 0xffffff;
+    b.alpha = o.alpha ?? 1;
+    b.add = o.add ?? false;
+    b.delay = o.delay ?? 0;
     this.list.push(b);
+    return b;
   }
 
   /** A burst in all directions. */
@@ -45,13 +62,17 @@ export class Particles {
     const from = o.from ?? 0;
     const spread = o.spread ?? Math.PI * 2;
     for (let i = 0; i < n; i++) {
+      const b = this.add(sprite, x, y, o);
+      if (!b) return;
       const a = from + spread * ((i + Math.random()) / n - (o.spread ? 0.5 : 0));
       const v = speed * (0.45 + Math.random() * 0.75);
-      this.add(sprite, x, y, {
-        drag: 3, ...o, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-        size: (o.size ?? 6) * (0.6 + Math.random() * 0.8), life: (o.life ?? 0.6) * (0.7 + Math.random() * 0.6),
-        rot: Math.random() * 6.28, spin: (o.spin ?? 0) * (Math.random() * 2 - 1),
-      });
+      b.drag = o.drag ?? 3;
+      b.vx = Math.cos(a) * v;
+      b.vy = Math.sin(a) * v;
+      b.size *= 0.6 + Math.random() * 0.8;
+      b.life *= 0.7 + Math.random() * 0.6;
+      b.rot = Math.random() * 6.28;
+      b.spin *= Math.random() * 2 - 1;
     }
   }
 
@@ -69,7 +90,7 @@ export class Particles {
         this.list.pop();
         continue;
       }
-      const d = Math.exp(-b.drag * dt);
+      const d = b.drag ? Math.exp(-b.drag * dt) : 1;
       b.vx *= d;
       b.vy = b.vy * d + b.g * dt;
       b.x += b.vx * dt;
@@ -82,9 +103,11 @@ export class Particles {
     for (const b of this.list) {
       if (b.delay > 0) continue;
       const t = b.age / b.life;
+      const u = (t - 0.12) / 0.88;
+      const a = b.alpha * (t < 0.12 ? t / 0.12 : 1 - u * u);
+      if (a < 0.004) continue;
       const k = (b.size * (1 + (b.end - 1) * t)) / b.s.r;
-      const a = b.alpha * (t < 0.12 ? t / 0.12 : 1 - ((t - 0.12) / 0.88) ** 2);
-      this.g.spr(b.s, b.x, b.y, k, { rot: b.rot, alpha: a, tint: b.tint, add: b.add });
+      this.g.put(b.s, b.x, b.y, k, k, b.rot, ink(b.tint, a, b.add));
     }
   }
 

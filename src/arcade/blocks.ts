@@ -2,6 +2,7 @@
 import { sound } from '../audio/audio';
 import { clamp, clamp01, damp, ease, lerp } from '../core/math';
 import { Rng } from '../core/rng';
+import { middle } from '../engine/gfx';
 import { t } from '../i18n';
 import { buzz } from '../platform/native';
 import { pic } from '../ui/dom';
@@ -391,7 +392,7 @@ export class BlocksGame extends Arcade {
 
   private block(kind: number, x: number, y: number, side: number, o: { white?: number; alpha?: number } = {}) {
     const s = this.g.get(`blocks/${kind}`);
-    this.g.spr({ ...s, cx: s.w / 2, cy: s.h / 2 }, x, y, (side * 1.02) / s.w, o);
+    this.g.spr(middle(s), x, y, (side * 1.02) / s.w, o);
   }
 
   private fading(dt: number) {

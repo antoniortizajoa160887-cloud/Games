@@ -5,8 +5,9 @@
 import { sound, type Track } from '../audio/audio';
 import { damp, ease } from '../core/math';
 import type { Gfx } from '../engine/gfx';
-import { paintBasics, Words } from '../engine/paint';
+import { paintBasics } from '../engine/paint';
 import { Particles } from '../engine/particles';
+import { poptime, wordsOf, type Words } from '../engine/words';
 import { num, t, tk } from '../i18n';
 import { buzz } from '../platform/native';
 import { endRun, type RunEnd } from '../save/finish';
@@ -123,7 +124,7 @@ export class Host implements Screen {
     this.track = 'arcade';
     paintBasics(g);
     this.bits = new Particles(g);
-    this.words = new Words(g);
+    this.words = wordsOf(g);
     this.el = h('div', { class: 'screen field' });
     this.touches();
   }
@@ -137,6 +138,7 @@ export class Host implements Screen {
     this.pops.length = 0;
     this.shakeBy = 0;
     this.bits.clear();
+    this.words.prepare();
     this.resize();
     a.begin(saved ?? null);
     if (import.meta.env.DEV) Object.assign(window, { host: this, arcade: a });
@@ -175,10 +177,14 @@ export class Host implements Screen {
   }
 
   resize() {
-    this.bits.amount = [0.3, 0.6, 1][quality()];
+    this.quality();
     const top = view.top + 58 * view.u;
     this.game.room = { x: 0, y: top, w: view.w, h: view.h - view.bottom - 10 * view.u - top };
     this.game.layout();
+  }
+
+  quality() {
+    this.bits.amount = [0.3, 0.6, 1][quality()];
   }
 
   private keep() {
@@ -256,7 +262,7 @@ export class Host implements Screen {
     if (this.shownScore !== a.score) this.showScore();
   }
 
-  private draw() {
+  draw() {
     const g = this.g;
     if (g.lost) return;
     g.begin();
@@ -266,8 +272,8 @@ export class Host implements Screen {
     this.game.draw();
     this.bits.draw();
     for (const p of this.pops) {
-      const k = p.t < 0.18 ? ease.outBack(p.t / 0.18) : 1;
-      this.words.draw(p.text, p.x, p.y - ease.outCubic(p.t) * p.rise, p.size * k, { alpha: p.t > 0.65 ? 1 - (p.t - 0.65) / 0.35 : 1, fill: p.fill, edge: p.edge, from: 6 * view.u, to: view.w - 6 * view.u });
+      const [k, alpha] = poptime(p.t);
+      this.words.draw(p.text, p.x, p.y - ease.outCubic(p.t) * p.rise, p.size * k, { alpha, fill: p.fill, edge: p.edge, from: 6 * view.u, to: view.w - 6 * view.u });
     }
     g.flush();
   }

@@ -2,6 +2,7 @@
 import { sound, type Track } from '../audio/audio';
 import { clamp, clamp01, damp } from '../core/math';
 import { Rng } from '../core/rng';
+import { middle } from '../engine/gfx';
 import { t } from '../i18n';
 import { buzz } from '../platform/native';
 import { h, pic, replay } from '../ui/dom';
@@ -252,7 +253,7 @@ export class CatcherGame extends Arcade {
     const y = this.py(d.y);
     const r = this.d * d.r;
     const s = g.get(PICS[d.kind]);
-    const mid = { ...s, cx: s.w / 2, cy: s.h / 2 };
+    const mid = middle(s);
     const k = (r * 2) / Math.max(s.w, s.h);
     const bad = d.kind === 'rock' || d.kind === 'bomb';
     if (bad) {

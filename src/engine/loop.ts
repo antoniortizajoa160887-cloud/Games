@@ -1,15 +1,16 @@
-/** Runs the picture loop, and keeps it smooth by lowering the sharpness on slow phones. */
+import { Pace, type Verdict } from './pace';
+
+/** Runs the picture loop. */
 export class Loop {
+  readonly pace = new Pace();
   private id = 0;
   private last = 0;
-  private slow = 0;
-  private fast = 0;
-  private frames = 0;
-  constructor(
-    private tick: (dt: number, now: number) => void,
-    private onSlow?: () => void,
-    private onFast?: () => void,
-  ) {}
+  private seen = 0;
+  /**
+   * `tick` paints one picture, `change` hears when the phone needs less work, and while `lazy` is true
+   * (a card covers the game) 30 pictures a second are enough.
+   */
+  constructor(private tick: (dt: number, now: number) => void, private change: (v: Verdict) => void, private lazy: () => boolean) {}
 
   get running() {
     return this.id !== 0;
@@ -17,13 +18,21 @@ export class Loop {
 
   start() {
     if (this.id) return;
-    this.last = performance.now();
-    this.frames = this.slow = this.fast = 0;
+    this.last = this.seen = performance.now();
+    this.pace.rest();
     const run = (now: number) => {
       this.id = requestAnimationFrame(run);
-      const ms = now - this.last;
+      const lazy = this.lazy();
+      if (!lazy) this.pace.tick(now - this.seen);
+      this.seen = now;
+      const ms = Math.max(0, now - this.last);
+      if (ms < (lazy ? 30 : this.pace.skip)) return;
       this.last = now;
-      if (ms < 250) this.judge(ms);
+      if (lazy) this.pace.rest();
+      else {
+        const v = this.pace.painted(ms);
+        if (v) this.change(v);
+      }
       this.tick(Math.min(ms, 60) / 1000, now / 1000);
     };
     this.id = requestAnimationFrame(run);
@@ -32,16 +41,5 @@ export class Loop {
   stop() {
     cancelAnimationFrame(this.id);
     this.id = 0;
-  }
-
-  private judge(ms: number) {
-    // look at two seconds at a time
-    this.frames++;
-    if (ms > 21) this.slow++;
-    if (ms < 14) this.fast++;
-    if (this.frames < 120) return;
-    if (this.slow > 42) this.onSlow?.();
-    else if (this.fast > 100) this.onFast?.();
-    this.frames = this.slow = this.fast = 0;
   }
 }

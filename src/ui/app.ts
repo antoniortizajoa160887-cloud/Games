@@ -2,6 +2,7 @@
 import { sound, type Track } from '../audio/audio';
 import { artUrl, Gfx } from '../engine/gfx';
 import { Loop } from '../engine/loop';
+import { LEVELS as SHARPNESS, freshFit, lower, raise, ratioOf, repairFit, type Fit } from '../engine/pace';
 import { num, t, type Key } from '../i18n';
 import { turnPages } from '../save/rewards';
 import { profile } from '../save/store';
@@ -19,6 +20,10 @@ export interface Screen {
   /** pictures to have ready before it shows */
   art?: string[];
   tick?(dt: number): void;
+  /** paints one picture without any time going by */
+  draw?(): void;
+  /** the games have become sharper or softer: see `quality()` */
+  quality?(): void;
   /** the phone's back button */
   back?(): void;
   leave?(): void;
@@ -34,6 +39,8 @@ const el = {} as Record<'app' | 'gl' | 'screens' | 'hud' | 'tabs' | 'sheets' | '
 let screen: Screen | null = null;
 let tab: TabId = 'home';
 let busy = false;
+/** the clouds are closed or moving */
+let clouded = false;
 let gfx: Gfx | null = null;
 let tabMakers: Record<TabId, () => Screen>;
 let tabDots: Partial<Record<TabId, () => boolean>> = {};
@@ -85,48 +92,72 @@ function measure() {
 
 // ------------------------------------------------------------------ drawing surface
 
-const SHARP = [2.6, 2, 1.6, 1.25, 1];
-const SHARP_KEY = 'stellar-drop-sharpness';
-let sharp = Math.min(SHARP.length - 1, Math.max(0, Number(readLocal(SHARP_KEY)) || 0));
-let calmFrames = 0;
+/** What this phone can do is kept apart from the progress: it stays with the phone. */
+const FIT_KEY = 'stellar-drop-sharpness';
+const today = () => Math.floor(Date.now() / 864e5);
+const dpr = () => window.devicePixelRatio || 1;
+/** null until a game has been tried on this phone */
+let fit: Fit | null = readFit();
 
-function readLocal(k: string) {
+function readFit() {
   try {
-    return localStorage.getItem(k);
+    return repairFit(JSON.parse(localStorage.getItem(FIT_KEY) ?? 'null'), today());
   } catch {
     return null;
   }
 }
 
-const ratio = () => Math.min(window.devicePixelRatio || 1, SHARP[sharp]);
+const ratio = () => ratioOf(fit?.level ?? 0, view.w, view.h, dpr());
 /** 2 = all sparks, 1 = fewer, 0 = few */
-export const quality = () => (sharp <= 1 ? 2 : sharp <= 3 ? 1 : 0);
+export const quality = () => [2, 2, 1, 0][fit?.level ?? 0];
 
-function setSharp(n: number) {
-  sharp = Math.max(0, Math.min(SHARP.length - 1, n));
+/** Makes the games as sharp and as fast as `fit` says. */
+function refit(f: Fit) {
+  fit = f;
+  loop.pace.half = f.half;
+  gfx?.resize(view.w, view.h, ratio());
+  screen?.quality?.();
   try {
-    localStorage.setItem(SHARP_KEY, String(sharp));
+    localStorage.setItem(FIT_KEY, JSON.stringify(f));
   } catch {
     /* fine without */
   }
-  gfx?.resize(view.w, view.h, ratio());
-  screen?.resize?.();
 }
 
-const loop = new Loop(
-  dt => screen?.tick?.(dt),
-  () => {
-    calmFrames = 0;
-    // skip the steps that change nothing on this screen
-    let n = sharp + 1;
-    while (n < SHARP.length - 1 && SHARP[n] >= (window.devicePixelRatio || 1)) n++;
-    if (sharp < SHARP.length - 1) setSharp(n);
-  },
-  () => {
-    // only go back up after a long smooth time, and only once per visit
-    if (++calmFrames === 20 && sharp > 0) setSharp(sharp - 1);
-  },
-);
+const loop: Loop = new Loop(dt => screen?.tick?.(dt), what => {
+  const f = fit ?? freshFit(today());
+  if (what === 'half') {
+    f.half = true;
+    f.halfFails++;
+  } else {
+    if (f.level === SHARPNESS - 1) return;
+    f.fails[f.level]++;
+    f.level = lower(f, view.w, view.h, dpr());
+  }
+  refit(f);
+}, () => stack.length > 0 || clouded);
+loop.pace.half = !!fit?.half;
+
+/** Behind the clouds, before a game opens: a phone that had no trouble for a while may show more again. */
+function lift() {
+  if (fit && raise(fit, loop.pace.calm)) {
+    loop.pace.calm = 0;
+    refit(fit);
+  }
+}
+
+/**
+ * Behind the clouds, when a game is ready: the graphics chip gets to know all pictures now and not in the
+ * middle of the game. The first time it also shows how much this phone can do.
+ */
+function warm(s: Screen) {
+  if (!gfx || gfx.lost || !s.draw) return;
+  gfx.touch();
+  if (fit) return s.draw();
+  const ms = gfx.time(() => s.draw!(), 5);
+  refit({ ...freshFit(today()), level: ms > 24 ? 3 : ms > 16 ? 2 : ms > 11 ? 1 : 0 });
+  if (fit!.level) s.resize?.();
+}
 
 /** The WebGL surface that every game draws on. */
 export function surface(): Gfx | null {
@@ -206,6 +237,7 @@ export async function enterGame(make: () => Promise<Screen | null>) {
   busy = true;
   await shut();
   closeSheets();
+  lift();
   let s: Screen | null = null;
   try {
     s = await make();
@@ -213,8 +245,10 @@ export async function enterGame(make: () => Promise<Screen | null>) {
     console.error(e);
   }
   busy = false;
-  if (s) put(s, true);
-  else if (!screen || playing()) put(menu(tab), false);
+  if (s) {
+    put(s, true);
+    warm(s);
+  } else if (!screen || playing()) put(menu(tab), false);
   await part();
 }
 
@@ -462,6 +496,7 @@ function buildClouds() {
 let slowTimer = 0;
 async function shut() {
   const c = el.clouds;
+  clouded = true;
   c.classList.add('on');
   void c.offsetWidth;
   sound.play('whoosh', { vol: 0.8 });
@@ -479,5 +514,7 @@ async function part() {
   c.classList.remove('slow', 'shut');
   sound.play('whoosh', { vol: 0.5, rate: 1.15 });
   await wait(470);
-  if (!c.classList.contains('shut')) c.classList.remove('on');
+  if (c.classList.contains('shut')) return;
+  c.classList.remove('on');
+  clouded = false;
 }

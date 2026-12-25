@@ -32,13 +32,13 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx cap sync android
-      - name: Build debug APK
+      - name: Build the APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }}
+        run: ./gradlew assembleRelease --no-daemon -PversionCode=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: stellar-drop-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
       # The game looks at the release apk-latest for a newer build and offers its APK. A pull request
       # of this repository publishes to apk-preview instead, so it can be tried before it is merged.
       - name: Publish the APK
@@ -50,7 +50,7 @@ jobs:
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           BUILD=$(node -p "require('./dist/version.json').build")
-          cp android/app/build/outputs/apk/debug/app-debug.apk stellar-drop.apk
+          cp android/app/build/outputs/apk/release/app-release.apk stellar-drop.apk
           NOTES="build: $BUILD (run ${{ github.run_number }}, ${COMMIT::7})"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" stellar-drop.apk --clobber
