@@ -38,7 +38,7 @@ export const TUNED: Record<string, [number, number, number]> = {
   Pyx: [40, 6, 11],
   Car: [35, 7, 16],
   Vel: [32, 6, 11],
-  Pup: [138, 2, 111],
+  Pup: [50, 15, 29],
   Ari: [40, 5, 17],
   Sex: [42, 11, 14],
   Oct: [33, 7, 16],

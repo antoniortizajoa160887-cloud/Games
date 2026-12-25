@@ -47,12 +47,14 @@
 .queue .n1 { left: 2.2rem; }
 .queue .n2 { left: 4.2rem; top: 1.5rem; width: calc(2rem * var(--s, 1)); opacity: .9; }
 
-.wish { display: flex; align-items: center; gap: .6rem; height: 3.8rem; margin-top: .8rem; padding: 0 .5rem 0 1.2rem; border-radius: 1.9rem; color: #fff; background: rgba(14, 22, 66, .6); box-shadow: inset 0 0 0 .16rem rgba(255, 216, 77, .5); }
-.wish small { font: 700 1.2rem/1 var(--display); color: #ffe9a6; }
-.wish > .pic { width: 2.7rem; }
+.wish { min-width: 6.8rem; height: 5rem; padding: .3rem .6rem 0; box-shadow: inset 0 0 0 .16rem rgba(255, 216, 77, .6); }
+.wish div { display: flex; align-items: center; justify-content: center; gap: .3rem; height: 2.8rem; }
+.wish div .pic { width: 2.6rem; filter: drop-shadow(0 .2rem .25rem rgba(0, 0, 0, .35)); }
 .wish b { font-size: 1.7rem; }
-.wish span { display: inline-flex; align-items: center; gap: .3rem; height: 2.8rem; padding: 0 .9rem 0 .4rem; border-radius: 1.4rem; font-size: 1.5rem; color: #ffe08a; background: rgba(255, 216, 77, .16); }
-.wish span .pic { width: 2rem; }
+.wish small { display: flex; align-items: center; justify-content: center; gap: .2rem; color: #ffe08a; }
+.wish small .pic { width: 1.35rem; margin-left: .15rem; }
+/* the score stays in the middle although the wish is wider than the pause button */
+.hudtop.endless .mid { padding-left: 2.6rem; }
 .wish.granted { animation: granted .7s; }
 @keyframes granted { 30% { transform: scale(1.2); background: rgba(255, 200, 60, .9); } 100% { transform: none; } }
 
@@ -63,6 +65,9 @@
 .mk .pic { width: 2.9rem; filter: grayscale(1) brightness(.6); transition: filter .3s, transform .4s var(--pop); }
 .mk.on .pic { filter: none; transform: scale(1.15); }
 .mk small { font: 700 1.1rem/1 var(--display); color: #fff; margin-top: .1rem; }
+.hudtop.daily .nextm { display: none; }
+#hud.tight .marks, #hud.tight .daily .scorebox small { display: none; }
+#hud.tight .daily .nextm { display: inline-flex; }
 
 .hp { width: 100%; max-width: 19rem; color: #fff; }
 .hp > i { display: block; text-align: center; font: 800 1.4rem/1 var(--display); text-shadow: 0 .15rem .3rem rgba(0, 0, 0, .5); }

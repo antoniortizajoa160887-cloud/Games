@@ -14,7 +14,7 @@
 @keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scaleY(1.025) scaleX(.985); } }
 .luma.hopcat { animation: hopcat .6s var(--ease), breathe 3s .6s ease-in-out infinite; }
 @keyframes hopcat { 30% { transform: translateY(-1.8rem) scaleY(1.06); } 62% { transform: scaleY(.9) scaleX(1.06); } }
-.bubble { position: absolute; max-width: 22rem; padding: 1rem 1.5rem; border-radius: 1.8rem; color: var(--text); background: var(--cream); font: 700 1.55rem/1.2 var(--display); box-shadow: 0 0 0 .22rem #fff, 0 .8rem 2rem rgba(20, 20, 60, .35); opacity: 0; pointer-events: none; transition: opacity .3s; }
+.bubble { position: absolute; max-width: 19.6rem; padding: 1rem 1.5rem; border-radius: 1.8rem; color: var(--text); background: var(--cream); font: 700 1.55rem/1.2 var(--display); box-shadow: 0 0 0 .22rem #fff, 0 .8rem 2rem rgba(20, 20, 60, .35); opacity: 0; pointer-events: none; transition: opacity .3s; }
 .bubble::after { content: ''; position: absolute; left: 5.6rem; bottom: -.9rem; width: 1.8rem; height: 1.8rem; background: var(--cream); border-radius: 0 0 .5rem 0; transform: rotate(45deg); }
 .bubble.on { opacity: 1; animation: bubble .36s var(--pop); }
 .bubble.off { opacity: 0; }
@@ -126,7 +126,7 @@
 .gcard .cap { position: relative; display: block; padding: .8rem 1.2rem 1rem; }
 .gcard b { display: block; font: 800 1.7rem/1.05 var(--display); color: var(--text); }
 .gcard small { display: block; margin-top: .2rem; font-size: 1.25rem; line-height: 1.15; font-weight: 700; color: var(--soft); }
-.gcard .won { position: absolute; right: .9rem; top: -2.3rem; width: 3.6rem; filter: drop-shadow(0 .2rem .25rem rgba(20, 12, 40, .5)); }
+.gcard .won { position: absolute; right: .8rem; top: -3.2rem; width: 3.6rem; filter: drop-shadow(0 .2rem .25rem rgba(20, 12, 40, .5)); }
 .gcard .what { position: absolute; right: .8rem; top: .8rem; width: 3.2rem; height: 3.2rem; border-radius: 50%; font: 800 1.9rem/1 var(--display); color: #fff; background: rgba(18, 28, 78, .72); box-shadow: inset 0 0 0 .16rem rgba(255, 255, 255, .4); }
 .gcard .what::before { content: ''; position: absolute; inset: -.8rem; }
 .gcard .dot { right: auto; left: -.5rem; top: -.5rem; }

@@ -111,7 +111,7 @@ export class Play implements Screen {
     const def = this.mode === 'voyage' ? LEVELS[this.level - 1] : null;
     return {
       theme: this.theme, world: this.world, skin: profile.skin, faces: profile.settings.faces, sky: def && !def.boss ? def.sky : null, boss: def?.boss?.id ?? null,
-      insets: { top: view.top + 54 * view.u, bottom: view.bottom + 68 * view.u, side: 66 * view.u },
+      insets: { top: view.top + 54 * view.u, bottom: view.bottom + 68 * view.u, side: 66 * view.u }, unit: view.u,
     };
   }
 
@@ -135,6 +135,7 @@ export class Play implements Screen {
     this.lastSec = -1;
     this.stage.quality = quality();
     this.stage.setGame(this.game, this.opts());
+    hud().classList.toggle('tight', this.stage.tight);
     this.stage.running = true;
     this.seenHud = '';
     if (import.meta.env.DEV) Object.assign(window, { play: this, game: this.game, stage: this.stage });
@@ -174,9 +175,10 @@ export class Play implements Screen {
   }
 
   resize() {
-    this.stage.opts.insets = this.opts().insets;
+    Object.assign(this.stage.opts, this.opts());
     this.stage.quality = quality();
     this.stage.layout();
+    hud().classList.toggle('tight', this.stage.tight);
   }
 
   /** Remembers an Endless game so it can go on later. */
@@ -298,7 +300,7 @@ export class Play implements Screen {
     } else {
       ui.score = h('b', { class: 'num bigscore' }, '0');
       ui.sub = h('small', { class: 'num' });
-      this.medal = new NextMedal(this.mode);
+      this.medal = new NextMedal(this.mode, this.mode === 'daily' ? dayOf(profile.daily.key).marks : undefined);
       ui.mid.append(h('div', { class: 'scorebox' }, ui.score, h('div', { class: 'under' }, ui.sub, this.medal.el)));
     }
     if (this.game.left >= 0) {
@@ -307,16 +309,16 @@ export class Play implements Screen {
     } else if (this.mode === 'rush') {
       ui.time = h('b', { class: 'num' });
       ui.right.append(ui.time, h('small', t('arc.time')));
+    } else if (this.wish) {
+      ui.wish = ui.right;
+      ui.right.classList.add('wish');
+      this.drawWish();
     } else ui.right.classList.add('empty');
     ui.pocketPic = pic('pieces-' + this.theme + '/1');
     ui.pocket = h('button', { class: 'slot pocket', type: 'button', 'aria-label': t('play.pocket'), tap: () => this.swapPocket() }, h('span', { class: 'bag' }, pic('icons/pocket', 'dark')), ui.pocketPic, h('small', t('play.pocket')));
     ui.n1 = pic('pieces-' + this.theme + '/1', 'n1');
     ui.n2 = pic('pieces-' + this.theme + '/1', 'n2');
     ui.queue = h('div', { class: 'slot queue' }, ui.n2, ui.n1, h('small', t('play.next')));
-    if (this.wish) {
-      ui.wish = h('div', { class: 'wish' });
-      this.drawWish();
-    }
     if (this.mode === 'daily') ui.marks = h('div', { class: 'marks' }, h('div', { class: 'track' }, h('b')), dayOf(profile.daily.key).marks.map((m, i) => {
       const max = dayOf(profile.daily.key).marks[2];
       return h('span', { style: `left:${(m / max) * 100}%`, class: `mk mk${i}` }, pic(`rewards/${['bronze', 'silver', 'gold'][i]}`), h('small', num(m)));
@@ -325,7 +327,7 @@ export class Play implements Screen {
     ui.pulse = h('button', { class: 'item pulse', type: 'button', 'aria-label': t('item.pulse'), tap: () => this.firePulse() }, h('span', { class: 'ring' }), pic('icons/magnet'), h('i', { class: 'num' }));
     ui.tools = h('div', { class: 'tools' }, item('pin'), item('swap'), item('wand'), ui.pulse);
     ui.hint = h('div', { class: 'hint' });
-    box.append(h('div', { class: 'hudtop' }, pause, ui.mid, ui.right), h('div', { class: 'hudrow' }, ui.pocket, ui.wish ?? ui.marks ?? null, ui.queue), ui.tools, ui.hint);
+    box.append(h('div', { class: 'hudtop ' + this.mode }, pause, ui.mid, ui.right), h('div', { class: 'hudrow' }, ui.pocket, ui.marks ?? null, ui.queue), ui.tools, ui.hint);
     this.seenHud = '';
     this.paint();
   }
@@ -414,7 +416,8 @@ export class Play implements Screen {
   private drawWish() {
     const w = this.wish!;
     clear(this.ui.wish).append(
-      h('small', t('play.wish')), w.kind === 'make' ? pic(`pieces-${this.theme}/${w.tier}`) : pic('icons/magnet'), h('b', { class: 'num' }, w.kind === 'make' ? (w.n > 1 ? `${w.got}/${w.n}` : 'x1') : `x${w.n}`), h('span', { class: 'num' }, pic('icons/coin'), String(wishCoins(this.wishNo))),
+      h('div', w.kind === 'make' ? pic(`pieces-${this.theme}/${w.tier}`) : pic('icons/magnet'), h('b', { class: 'num' }, w.kind === 'make' ? (w.n > 1 ? `${w.got}/${w.n}` : 'x1') : `x${w.n}`)),
+      h('small', t('play.wish'), pic('icons/coin'), String(wishCoins(this.wishNo))),
     );
   }
 
@@ -668,7 +671,7 @@ export class Play implements Screen {
         buzz(e.tier >= 9 ? 'heavy' : e.tier >= 6 ? 'medium' : 'light');
         if (e.chain >= 2) {
           const size = 22 + Math.min(6, e.chain) * 3;
-          const half = (size / this.stage.scale) * 1.7;
+          const half = ((size * view.u) / this.stage.scale) * 1.7;
           this.stage.say(tk('play.chain' + Math.min(5, e.chain)), clamp(e.x, half, g.dome.w - half), Math.max(60, e.y - radiusOf(e.tier) - 42), { size, fill: e.chain >= 4 ? '#fff3a8>#ff9bd0' : '#ffffff>#bfe0ff', dur: 1.1, tag: 'chain' });
         }
         this.made(e.tier);

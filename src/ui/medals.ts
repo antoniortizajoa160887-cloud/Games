@@ -2,7 +2,7 @@
 import { sound } from '../audio/audio';
 import { num, tk } from '../i18n';
 import { buzz } from '../platform/native';
-import { MARKS, MEDALS, medalsFor } from '../save/medals';
+import { MARKS, MEDALS } from '../save/medals';
 import type { GameId } from '../save/profile';
 import { hud } from './app';
 import { clear, h, pic } from './dom';
@@ -13,13 +13,13 @@ export class NextMedal {
   readonly el = h('span', { class: 'nextm' });
   private at = -1;
 
-  constructor(private id: GameId) {}
+  constructor(id: GameId, private marks = MARKS[id]) {}
 
   /** Shows the medal after this many points, and celebrates one that was just reached. */
   set(score: number) {
-    const marks = MARKS[this.id];
+    const marks = this.marks;
     if (!marks) return;
-    const n = medalsFor(this.id, score);
+    const n = marks.filter(m => score >= m).length;
     if (n === this.at) return;
     if (this.at >= 0 && n > this.at) this.won(n - 1);
     this.at = n;

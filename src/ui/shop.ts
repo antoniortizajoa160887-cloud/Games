@@ -1,7 +1,7 @@
 /** Domes, helpers and piece themes. Everything costs coins that are earned by playing. */
 import { sound } from '../audio/audio';
 import { SKINS, THEMES, type SkinId } from '../data/themes';
-import { t, tk } from '../i18n';
+import { num, t, tk } from '../i18n';
 import { buzz } from '../platform/native';
 import { BOOSTERS, type BoosterId } from '../save/profile';
 import { award, PRICES } from '../save/rewards';
@@ -31,7 +31,7 @@ export function shop(): Screen {
     syncCoins();
     return true;
   };
-  const price = (n: number) => h('span', { class: 'cost num' }, pic('icons/coin'), String(n));
+  const price = (n: number) => h('span', { class: 'cost num' }, pic('icons/coin'), num(n));
   const dome = (id: SkinId, base: string, cost: number) => {
     const own = profile.skins.includes(id);
     const on = profile.skin === id;

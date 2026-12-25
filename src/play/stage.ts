@@ -24,6 +24,8 @@ export interface StageOpts {
   boss: BossId | null;
   /** room for the HUD, in CSS pixels */
   insets: Insets;
+  /** size of the HUD: 1 on a phone that is 360 wide, more on bigger screens */
+  unit: number;
 }
 
 export interface StageHooks {
@@ -106,6 +108,7 @@ export class Stage {
   private lastCur = 0;
   private luma: 'idle' | 'cheer' | 'worried' | 'aim' = 'idle';
   private lumaT = 0;
+  private lumaFit = 1;
   private lastDrop = 0;
   private lit: number[] = [];
   private litTarget = 0;
@@ -192,7 +195,7 @@ export class Stage {
     const above = 126;
     const base = 50;
     const room = g.h - top - bottom;
-    this.scale = Math.min(room / (d.h + above + base), (g.w - 14) / (400 + 40), 1.5);
+    this.scale = Math.min(room / (d.h + above + base), (g.w - 14) / (400 + 40));
     // smaller domes may be drawn a little bigger
     if (d.w < 380) this.scale = Math.min(this.scale * 1.14, room / (d.h + above + base));
     this.dx = (g.w - d.w * this.scale) / 2;
@@ -204,7 +207,18 @@ export class Stage {
     const art = paintDome(d, this.look, skin.glass ?? this.look.glass, skin.rim, k);
     g.paint('dome-back', () => art.back);
     g.paint('dome-front', () => art.front);
+    this.lumaFit = clamp((this.above() - 35) / LUMA_W, 0.7, 1);
     this.placeSky();
+  }
+
+  /** The free space between the head-up display and the rim, in dome units. */
+  private above() {
+    return (this.dy - this.opts.insets.top - 6 * this.opts.unit) / this.scale;
+  }
+
+  /** True when only the first row of the head-up display has room above the dome. */
+  get tight() {
+    return this.above() < 165;
   }
 
   private placeSky() {
@@ -289,7 +303,8 @@ export class Stage {
 
   private fly(what: Flyer['what'], s: Sprite, x: number, y: number, r: number, e: GameEvent, tier: number, tint = 0xffffff) {
     let x1 = this.g.w / 2;
-    let y1 = this.opts.insets.top + 60;
+    const u = this.opts.unit;
+    let y1 = this.opts.insets.top + 60 * u;
     let star = -1;
     if (what === 'bolt') y1 = this.bossY();
     else if (this.lit.length) {
@@ -300,7 +315,7 @@ export class Stage {
     const far = Math.hypot(x1 - p.x, y1 - p.y);
     this.flyers.push({
       s, x0: p.x, y0: p.y, x1, y1, bend: (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 50), t: 0,
-      dur: what === 'bolt' ? 0.34 + far / 2600 : 0.62 + far / 2400, r0: r * this.scale, r1: what === 'bolt' ? 7 : 9, spin: (Math.random() - 0.5) * 5, tint, star, what, e, tier,
+      dur: what === 'bolt' ? 0.34 + far / 2600 : 0.62 + far / 2400, r0: r * this.scale, r1: (what === 'bolt' ? 7 : 9) * u, spin: (Math.random() - 0.5) * 5, tint, star, what, e, tier,
     });
   }
 
@@ -600,27 +615,28 @@ export class Stage {
     const p = this.toScreen(this.aimX, -40);
     const y = this.opts.insets.top + 20 + Math.random() * Math.max(40, this.dy - this.opts.insets.top - 80);
     this.flyers.push({
-      s: this.g.get('objects/starlet'), x0: p.x, y0: p.y - 40, x1: this.g.w * (0.12 + Math.random() * 0.76), y1: y, bend: (Math.random() - 0.5) * 160, t: 0, dur: 0.55, r0: 15, r1: 11,
+      s: this.g.get('objects/starlet'), x0: p.x, y0: p.y - 40, x1: this.g.w * (0.12 + Math.random() * 0.76), y1: y, bend: (Math.random() - 0.5) * 160, t: 0, dur: 0.55, r0: 15 * this.opts.unit, r1: 11 * this.opts.unit,
       spin: 5, tint: 0xffe08a, star: -1, what: 'bonus', e: null, tier: 0,
     });
     this.cheer('cheer', 1);
   }
 
   private land(f: Flyer) {
+    const u = this.opts.unit;
     if (f.what === 'bonus' || !f.e) {
-      this.air.burst('fx/star', f.x1, f.y1, 9, 190, { size: 7, life: 0.8, tint: 0xffe08a, add: true, spin: 4, g: 160 });
-      this.air.add('fx/glow', f.x1, f.y1, { size: 40, life: 0.35, tint: 0xfff0b0, add: true });
+      this.air.burst('fx/star', f.x1, f.y1, 9, 190 * u, { size: 7 * u, life: 0.8, tint: 0xffe08a, add: true, spin: 4, g: 160 });
+      this.air.add('fx/glow', f.x1, f.y1, { size: 40 * u, life: 0.35, tint: 0xfff0b0, add: true });
       return;
     }
     if (f.what === 'bolt') {
       this.bossHurt = 0.34;
-      this.air.burst('fx/star', f.x1, f.y1 + 14, 7, 170, { size: 6, life: 0.5, tint: f.tint, add: true });
-      this.air.add('fx/glow', f.x1, f.y1, { size: 60, life: 0.25, tint: f.tint, add: true });
+      this.air.burst('fx/star', f.x1, f.y1 + 14 * u, 7, 170 * u, { size: 6 * u, life: 0.5, tint: f.tint, add: true });
+      this.air.add('fx/glow', f.x1, f.y1, { size: 60 * u, life: 0.25, tint: f.tint, add: true });
       const e = f.e as Extract<GameEvent, { e: 'boss-hit' }>;
-      this.popups.push({ text: `-${e.dmg}`, x: (f.x1 + 34 + Math.random() * 20 - this.dx) / this.scale, y: (f.y1 - 10 - this.dy) / this.scale, t: 0, dur: 0.8, size: 22 + Math.min(16, e.dmg * 0.2), fill: '#ffffff>#ffd0c0', edge: '#7a1c3c', rise: 46 });
+      this.popups.push({ text: `-${e.dmg}`, x: (f.x1 + (34 + Math.random() * 20) * u - this.dx) / this.scale, y: (f.y1 - 10 * u - this.dy) / this.scale, t: 0, dur: 0.8, size: 22 + Math.min(16, e.dmg * 0.2), fill: '#ffffff>#ffd0c0', edge: '#7a1c3c', rise: 46 });
     } else {
-      this.air.add('fx/glow', f.x1, f.y1, { size: 46, life: 0.4, tint: 0xfff0b0, add: true });
-      this.air.add('fx/ring', f.x1, f.y1, { size: 14, end: 3, life: 0.45, tint: 0xffe08a, add: true });
+      this.air.add('fx/glow', f.x1, f.y1, { size: 46 * u, life: 0.4, tint: 0xfff0b0, add: true });
+      this.air.add('fx/ring', f.x1, f.y1, { size: 14 * u, end: 3, life: 0.45, tint: 0xffe08a, add: true });
     }
     this.hooks.arrive(f.what, f.e);
     if (f.what === 'bolt') this.hooks.event(f.e);
@@ -641,7 +657,7 @@ export class Stage {
   }
 
   private bossY() {
-    return this.opts.insets.top + 72 + Math.sin(this.t * 1.7) * 4;
+    return this.opts.insets.top + (72 + Math.sin(this.t * 1.7) * 4) * this.opts.unit;
   }
 
   // ------------------------------------------------------------------ painting
@@ -684,7 +700,7 @@ export class Stage {
     for (const p of this.popups) {
       const t = p.t;
       const k = t < 0.2 ? ease.outBack(t / 0.2) : 1;
-      this.words.draw(p.text, p.x, p.y - ease.outCubic(t) * p.rise, (p.size / this.scale) * k, { alpha: t > 0.65 ? 1 - (t - 0.65) / 0.35 : 1, fill: p.fill, edge: p.edge });
+      this.words.draw(p.text, p.x, p.y - ease.outCubic(t) * p.rise, ((p.size * this.opts.unit) / this.scale) * k, { alpha: t > 0.65 ? 1 - (t - 0.65) / 0.35 : 1, fill: p.fill, edge: p.edge });
     }
     g.view(0, 0, 1);
     if (this.flash > 0.01) g.box(g.get('fx/white'), 0, 0, g.w, g.h, { alpha: this.flash * 0.7, tint: this.flashTint, add: true });
@@ -746,7 +762,7 @@ export class Stage {
     const face = this.bossDown ? 'calm' : this.bossHurt > 0 ? 'hurt' : this.bossRage > 0 ? 'attack' : 'idle';
     const s = g.get(`boss-${this.opts.world}/${face}`);
     const y = this.bossY();
-    const h = Math.min(156, (this.dy - this.opts.insets.top) * 0.86);
+    const h = Math.min(156 * this.opts.unit, (this.dy - this.opts.insets.top) * 0.86);
     const k = (h / 480) * (1 + (this.bossRage > 0 ? 0.1 * Math.sin(this.bossRage * 9) + 0.06 : 0));
     const x = g.w / 2 + (this.bossHurt > 0 ? Math.sin(this.t * 70) * 5 : 0) + Math.sin(this.t * 0.9) * 5;
     g.spr(g.get('fx/glow'), x, y, (h * 0.95) / 64, { tint: this.look.glow, alpha: 0.28, add: true });
@@ -986,23 +1002,26 @@ export class Stage {
       }
       g.spr(g.get('fx/ring'), x, land.y, radiusOf(game.cur) / 54, { alpha: (0.3 + 0.12 * Math.sin(this.t * 5)) * k, tint: game.pieces.some(p => p.id === land.id && p.kind === 'piece' && p.tier === game.cur) ? 0xffe08a : 0xffffff });
     }
+    const mood = this.luma === 'idle' ? (this.danger > 0.5 ? 'worried' : this.picking ? 'aim' : 'idle') : this.luma;
+    const u = g.get('luma-ufo/' + mood);
+    const k = (LUMA_W / u.w) * this.lumaFit;
+    // on a short screen the piece hangs in front of the saucer, so that the score does not cover Luma
+    const low = clamp(2 * r + 11 + u.h * k - this.above(), 0, r);
+    const ship = () => g.spr({ ...u, cx: u.w / 2, cy: u.h }, x, y - r - 1 + bob + low, k, { rot: tilt, sy: 1 + Math.sin(this.t * 2.6) * 0.01 });
     const beam = g.get('fx/beam');
-    g.spr({ ...beam, cy: 0 }, x, y - r - 6 + bob, 1, { sx: ((r * 2 + 34) / beam.w) * 1.15, sy: (r * 2 + 30) / beam.h, tint: 0xffe9b0, alpha: 0.38, add: true, rot: tilt * 0.5 });
+    g.spr({ ...beam, cy: 0 }, x, y - r - 6 + bob + low, 1, { sx: ((r * 2 + 34) / beam.w) * 1.15, sy: (r * 2 + 30 - low) / beam.h, tint: 0xffe9b0, alpha: 0.38, add: true, rot: tilt * 0.5 });
+    if (low > 0) ship();
     if (playing && this.catchIn > 0) {
-      const k = ease.outBack(this.catchIn, 2.2);
       const tier = game.cur;
       const s = g.get(`pieces-${this.opts.theme}/${tier}`);
-      const rr = radiusOf(tier) * k;
+      const rr = radiusOf(tier) * ease.outBack(this.catchIn, 2.2);
       const px = x + this.aimV * 0.006;
       const py = y + bob * 0.8;
       if (tier === WILD) g.spr(g.get('fx/glow'), px, py, (WILD_RADIUS * 2.6) / 64, { tint: 0xe5b3ff, alpha: 0.6, add: true });
       g.spr(s, px, py, rr / s.r, { rot: -tilt * 1.4 + Math.sin(this.t * 2) * 0.05 });
       if (this.opts.faces) drawFace(g, FACES[this.opts.theme][tier - 1], px, py, rr, -tilt * 1.4, 'open', { lookY: 1, lookX: tilt * 3, blink: this.t % 3.4 < 0.12 });
     }
-    const mood = this.luma === 'idle' ? (this.danger > 0.5 ? 'worried' : this.picking ? 'aim' : 'idle') : this.luma;
-    const u = g.get('luma-ufo/' + mood);
-    const k = LUMA_W / u.w;
-    g.spr({ ...u, cx: u.w / 2, cy: u.h }, x, y - r - 1 + bob, k, { rot: tilt, sy: 1 + Math.sin(this.t * 2.6) * 0.01 });
+    if (low <= 0) ship();
   }
 }
 

@@ -51,6 +51,11 @@ h1, h2, h3, .num { font-family: var(--display); font-weight: 800; line-height: 1
 #gl { width: 100%; height: 100%; display: none; touch-action: none; }
 #app.playing #gl { display: block; }
 #hud, #toasts, #clouds { pointer-events: none; }
+/* a window that is wider than a tablet: the sky goes on, out of focus, on both sides */
+@media (min-aspect-ratio: 7/10) {
+  body::before { content: ''; position: fixed; inset: -4rem; background: url(/art/bg-home.webp) center / cover; filter: blur(2.4rem) brightness(.5) saturate(1.15); }
+  #app { box-shadow: 0 0 0 .2rem rgba(255, 255, 255, .16), 0 0 6rem rgba(5, 9, 32, .75); }
+}
 .screen { position: absolute; inset: 0; overflow: hidden; animation: fade .22s ease-out; }
 @keyframes fade { from { opacity: 0; } }
 
@@ -80,7 +85,8 @@ h1, h2, h3, .num { font-family: var(--display); font-weight: 800; line-height: 1
 .btn[disabled] { filter: grayscale(.85) brightness(1.02); opacity: .6; pointer-events: none; }
 .btn .pic { width: 2.6rem; margin: -.4rem 0; filter: drop-shadow(0 .15rem .15rem rgba(0, 0, 0, .25)); }
 .btn.small .pic { width: 2.1rem; }
-.btn.glow::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .75) 50%, transparent 62%) no-repeat -160% 0 / 100% 100%; animation: shine 3.4s infinite; }
+.btn.glow { isolation: isolate; }
+.btn.glow::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .75) 50%, transparent 62%) no-repeat -160% 0 / 100% 100%; animation: shine 3.4s infinite; }
 @keyframes shine { 0%, 55% { background-position: -160% 0; } 90%, 100% { background-position: 260% 0; } }
 
 .round {
