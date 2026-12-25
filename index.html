@@ -3,13 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#1a1240" />
-    <meta name="description" content="Stellar Drop: an original drop-and-merge physics puzzle." />
+    <meta name="theme-color" content="#17265c" />
+    <meta name="description" content="Stellar Drop: drop, join and light up the 88 constellations." />
     <title>Stellar Drop</title>
     <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <style>
+      #splash { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: linear-gradient(#1a2658, #4b4f9c 60%, #b98bb4); transition: opacity .4s; }
+      #splash.out { opacity: 0; pointer-events: none; }
+      #splash svg { width: 84px; animation: spl 1.5s ease-in-out infinite; filter: drop-shadow(0 6px 14px rgba(10, 14, 50, .5)); }
+      @keyframes spl { 50% { transform: scale(1.14) rotate(12deg); } }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <div id="splash"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#ffd84d" stroke="#fff3c4" stroke-width="5" stroke-linejoin="round" d="M50 8l12.6 26.4 29 3.8-21.2 20.1 5.3 28.8L50 73.200 24.300 87.100l5.300-28.800L8.400 38.200l29-3.800z" /></svg></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

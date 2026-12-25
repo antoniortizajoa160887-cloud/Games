@@ -137,8 +137,10 @@ const FX: Record<string, Cell> = {
       for (let x = 0; x < s; x++) {
         const u = x / s;
         const v = Math.abs(y / s - 0.5) * 2;
-        const width = 1 - u * 0.85;
-        const a = Math.max(0, 1 - v / width) * (1 - u) ** 1.3;
+        // a thin streak behind a small round head
+        const streak = Math.max(0, 1 - v / (0.11 * (1 - u * 0.8))) * (1 - u) ** 1.2;
+        const head = Math.max(0, 1 - Math.hypot((u - 0.07) * 2, v) / 0.16);
+        const a = Math.min(1, streak + head);
         img.data.set([255, 255, 255, a * 255], (y * s + x) * 4);
       }
     }

@@ -190,7 +190,9 @@ sheet('isles', ['isl_space', 'isl_sea', 'isl_gems', 'isl_sweets'], 1, 1, ['space
 
 if want('wheel'):
     im = cells(load('wheel'), 1, 1)[0]
-    save('wheel', scale(im, 960 / im.width), 88)
+    im = scale(im, 960 / im.width)
+    save('wheel', im, 88)
+    manifest['wheel'] = {'w': im.width, 'h': im.height, 's': {}}
     print('wheel')
 if want('logo'):
     im = cells(load('logo'), 1, 1)[0]
