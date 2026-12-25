@@ -5,14 +5,14 @@ import type { Gfx } from './gfx';
 export type Mood = 'open' | 'joy' | 'ouch' | 'worry' | 'sleep' | 'hope';
 
 /** Draws eyes and mouth on a round piece. */
-export function drawFace(g: Gfx, f: Face, x: number, y: number, r: number, rot: number, mood: Mood, o: { lookX?: number; lookY?: number; blink?: boolean; alpha?: number; wide?: number } = {}) {
+export function drawFace(g: Gfx, f: Face, x: number, y: number, r: number, rot: number, mood: Mood, o: { lookX?: number; lookY?: number; blink?: boolean; alpha?: number; wide?: number; turn?: number } = {}) {
   const c = Math.cos(rot);
   const n = Math.sin(rot);
   const s = f.s * r;
   const at = (lx: number, ly: number) => [x + lx * c - ly * n, y + lx * n + ly * c] as const;
   const lx = (o.lookX ?? 0) * 0.055 * r;
   const ly = (o.lookY ?? 0) * 0.055 * r;
-  const cx = f.x * r;
+  const cx = f.x * r * (o.turn ?? 1);
   const cy = f.y * r;
   const alpha = o.alpha ?? 1;
   // cheeks first

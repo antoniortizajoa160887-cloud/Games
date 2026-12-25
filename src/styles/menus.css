@@ -67,11 +67,12 @@
 .node.now .disc::before { content: ''; position: absolute; inset: -.4rem; border-radius: 50%; border: .4rem solid #ffe88f; animation: ping 1.7s ease-out infinite; }
 .node.now .num { font-size: 3.4rem; }
 @keyframes ping { from { opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
-.node .ship { position: absolute; left: 50%; bottom: 82%; width: 8.4rem; translate: -50% 0; animation: float 2.4s ease-in-out infinite; filter: drop-shadow(0 .6rem .6rem rgba(10, 14, 50, .45)); }
+.node .ship { position: absolute; left: 50%; bottom: 64%; width: 8.4rem; translate: -14% 0; animation: float 2.4s ease-in-out infinite; filter: drop-shadow(0 .6rem .6rem rgba(10, 14, 50, .45)); }
 .node.boss { width: 9.4rem; height: 9.4rem; margin: -4.7rem 0 0 -4.7rem; }
 .node.boss .disc > .pic { width: 8.4rem; max-height: 8.4rem; }
 .node.boss .pic.dim { filter: brightness(.35) saturate(.4); }
-.node.boss.now .ship { bottom: 94%; }
+.node .ship.left { translate: -86% 0; }
+.node.boss.now .ship { bottom: 72%; }
 .gate { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; align-content: end; padding-bottom: 1rem; }
 .gate > .pic { height: 19rem; width: auto; margin-bottom: -2.4rem; animation: float 6s ease-in-out infinite; filter: drop-shadow(0 1rem 1.4rem rgba(8, 12, 44, .5)); }
 #screens .world.space .gate { padding-bottom: calc(7rem + var(--sb)); }

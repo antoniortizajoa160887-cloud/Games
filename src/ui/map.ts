@@ -66,7 +66,7 @@ export function map(): Screen {
             openLevel(level);
           },
         }, h('span', { class: 'disc' }, def.boss ? pic(`boss-${world.id}/${have ? 'calm' : 'idle'}`, state === 'locked' ? 'dim' : '') : state === 'done' ? skyMap(def.sky, '', { lit: true }) : h('b', { class: 'num' }, String(level))),
-          state === 'done' ? [h('i', { class: 'no num' }, String(level)), stars(have)] : null, state === 'now' ? pic('luma-ufo/idle', 'ship') : null);
+          state === 'done' ? [h('i', { class: 'no num' }, String(level)), stars(have)] : null, state === 'now' ? pic('luma-ufo/idle', spot(i + 1).x > p.x ? 'ship left' : 'ship') : null); // beside the way on, not over it
         sec.append(node);
       }
       sec.append(h('div', { class: 'gate', style: `height:${foot}px` }, pic('isles/' + world.id), h('div', { class: 'ribbon' }, h('h2', tk('world.' + world.id)), h('small', `${tk(`world.${world.id}.sub`)} · ${lit}/${PER_WORLD}`))));

@@ -1,5 +1,5 @@
 /** Planet Fusion: swipe, everything slides, equal planets join. */
-import { sound } from '../audio/audio';
+import { sound, type Track } from '../audio/audio';
 import { clamp01, ease, lerp } from '../core/math';
 import { Rng } from '../core/rng';
 import { FACES, TINTS } from '../data/themes';
@@ -22,6 +22,7 @@ interface View { tier: number; from: number; to: number; t: number; gone: boolea
 export class FusionGame extends Arcade {
   readonly sheets = ['pieces-space', 'luma-ufo'];
   readonly bg = 'bg-nebula';
+  override track: Track = 'space';
   private rules!: Fusion;
   private views = new Map<number, View>();
   private board!: Board & { c: number };

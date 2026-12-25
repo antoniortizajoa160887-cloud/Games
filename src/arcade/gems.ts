@@ -1,5 +1,5 @@
 /** Gem Swap: trade two neighbours, match three, and chain the special gems. */
-import { sound } from '../audio/audio';
+import { sound, type Track } from '../audio/audio';
 import { clamp01, damp, ease, lerp } from '../core/math';
 import { Rng } from '../core/rng';
 import { t } from '../i18n';
@@ -27,6 +27,7 @@ const Y = (i: number) => Math.floor(i / COLS);
 export class GemsGame extends Arcade {
   readonly sheets = ['match3', 'luma-ufo'];
   readonly bg = 'bg-nebula';
+  override track: Track = 'gems';
   private rules!: Gems;
   private kept: unknown = null;
   private board!: Board & { c: number };

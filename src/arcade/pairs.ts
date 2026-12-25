@@ -1,5 +1,5 @@
 /** Star Pairs: remember where the pictures are. */
-import { sound } from '../audio/audio';
+import { sound, type Track } from '../audio/audio';
 import { clamp01, damp, ease, lerp } from '../core/math';
 import { Rng } from '../core/rng';
 import { FACES as LOOK, THEMES, TINTS } from '../data/themes';
@@ -19,6 +19,7 @@ interface View { x: number; y: number; tx: number; ty: number; late: number; /**
 export class PairsGame extends Arcade {
   readonly sheets = ['cards', 'pieces-space', 'pieces-sea', 'pieces-gems', 'pieces-sweets', 'luma-ufo'];
   readonly bg = 'bg-table';
+  override track: Track = 'zen';
   private rules!: Pairs;
   private views: View[] = [];
   private friend = new Friend(this.g);

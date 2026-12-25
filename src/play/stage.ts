@@ -1,6 +1,6 @@
 /** Draws a running dome game: the world behind it, the glass, the pieces with their faces, Luma and all the sparks. */
 import { angleTo, clamp, clamp01, damp, ease, lerp, smooth } from '../core/math';
-import { FACES, LOOKS, SKINS, TINTS, type Look, type SkinId, type ThemeId } from '../data/themes';
+import { FACES, LEFT_SIDE, LOOKS, SKINS, TINTS, type Look, type SkinId, type ThemeId } from '../data/themes';
 import { SKY, type Constellation, type SkyId } from '../data/sky';
 import { WILD, WILD_RADIUS, radiusOf } from '../data/tiers';
 import type { Gfx, Sprite } from '../engine/gfx';
@@ -48,6 +48,8 @@ interface View {
   joy: number;
   ouch: number;
   frame: number;
+  /** 1 as painted, -1 mirrored, between them while it turns around */
+  turn: number;
 }
 
 interface Flyer {
@@ -263,10 +265,18 @@ export class Stage {
     if (this.popups.length > 14) this.popups.shift();
   }
 
+  /** Which way round a piece should be; it keeps its side near the middle. */
+  private side(o: { tier: number; x: number }, now = 0): number {
+    const left = LEFT_SIDE[this.opts.theme]?.[o.tier];
+    if (!left) return 1;
+    const x = o.x / this.game!.dome.w - 0.5;
+    return Math.abs(x) < 0.07 && now ? Math.sign(now) : x < 0 ? left : -left;
+  }
+
   private view(p: Piece): View {
     let v = this.views.get(p.id);
     if (!v) {
-      v = { ang: p.a, sq: 0, sqv: 0, sqa: 0, pop: 1, popv: 0, blink: 0, next: this.t + 0.5 + Math.random() * 4, joy: 0, ouch: 0, frame: this.frame };
+      v = { ang: p.a, sq: 0, sqv: 0, sqa: 0, pop: 1, popv: 0, blink: 0, next: this.t + 0.5 + Math.random() * 4, joy: 0, ouch: 0, frame: this.frame, turn: p.y < 0 ? 1 : this.side(p) };
       this.views.set(p.id, v);
     }
     return v;
@@ -352,7 +362,7 @@ export class Stage {
           v.joy = 0.75;
           v.ang = angleTo(0, p.a) * 0.35;
         }
-        for (const o of [e.a, e.b]) this.ghosts.push({ ...o, x1: e.x, y1: e.y, t: 0 });
+        for (const o of [e.a, e.b]) this.ghosts.push({ ...o, x1: e.x, y1: e.y, t: 0, turn: this.side(o) });
         b.add('fx/ring', e.x, e.y, { size: r * 0.55, end: 2.5, life: 0.38, tint: c, add: true, alpha: 0.95 });
         b.add('fx/glow', e.x, e.y, { size: r * 1.7, end: 1.3, life: 0.3, tint: c, add: true, alpha: 0.85 });
         b.burst('fx/dot', e.x, e.y, 7 + e.tier, 110 + r * 3.2, { size: 3 + r * 0.05, life: 0.5, tint: c, g: 260 });
@@ -374,7 +384,7 @@ export class Stage {
         this.slow = 0.55;
         this.kick(12);
         this.cheer('cheer', 2);
-        for (const o of [e.a, e.b]) this.ghosts.push({ ...o, x1: e.x, y1: e.y, t: 0 });
+        for (const o of [e.a, e.b]) this.ghosts.push({ ...o, x1: e.x, y1: e.y, t: 0, turn: this.side(o) });
         for (let i = 0; i < 4; i++) b.add('fx/ring', e.x, e.y, { size: 40, end: 9 + i * 2, life: 0.9 + i * 0.16, delay: i * 0.09, tint: [0xffffff, 0xffe08a, 0xffb05a, 0xc49bff][i], add: true });
         b.burst('fx/star', e.x, e.y, 34, 420, { size: 9, life: 1.3, tint: 0xffe08a, add: true, spin: 5, drag: 1.6 });
         b.burst('fx/spark', e.x, e.y, 26, 560, { size: 10, life: 1.1, tint: 0xffffff, add: true, drag: 2 });
@@ -475,7 +485,7 @@ export class Stage {
     this.hooks.event(e);
   }
 
-  private ghosts: { x: number; y: number; r: number; a: number; tier: number; x1: number; y1: number; t: number }[] = [];
+  private ghosts: { x: number; y: number; r: number; a: number; tier: number; x1: number; y1: number; t: number; turn: number }[] = [];
 
   // ------------------------------------------------------------------ time
 
@@ -572,6 +582,7 @@ export class Stage {
         v.next = this.t + 1.8 + Math.random() * 4.5;
       }
       v.blink -= dt;
+      v.turn = damp(v.turn, this.side(p, v.turn), 14, dt);
     }
     if (this.frame % 60 === 0) for (const [id, v] of this.views) if (v.frame !== this.frame) this.views.delete(id);
 
@@ -874,7 +885,7 @@ export class Stage {
     for (const o of this.ghosts) {
       const s = g.get(`pieces-${theme}/${o.tier}`);
       const t = ease.inQuad(o.t);
-      g.spr(s, lerp(o.x, o.x1, t), lerp(o.y, o.y1, t), (o.r / s.r) * (1 - 0.3 * t), { rot: o.a, white: 0.5 * t, alpha: 1 - t * 0.5 });
+      g.spr(s, lerp(o.x, o.x1, t), lerp(o.y, o.y1, t), (o.r / s.r) * (1 - 0.3 * t), { rot: o.a, sx: o.turn, white: 0.5 * t, alpha: 1 - t * 0.5 });
     }
     for (const p of list) this.piece(p, a);
     if (this.opts.faces) for (const p of list) this.faceOf(p, a);
@@ -913,7 +924,7 @@ export class Stage {
     const c2 = Math.cos(v.sqa) ** 2;
     const sx = 1 - sq * (c2 * 1.5 - 0.5);
     const sy = 1 - sq * ((1 - c2) * 1.5 - 0.5);
-    g.spr(s, x, y, base, { rot: v.ang + (p.kind === 'bubble' ? Math.sin(this.t * 2 + p.id) * 0.12 : 0), sx, sy, white: glow * 0.55 + (v.pop > 1.15 && v.joy > 0.6 ? 0.12 : 0) });
+    g.spr(s, x, y, base, { rot: v.ang + (p.kind === 'bubble' ? Math.sin(this.t * 2 + p.id) * 0.12 : 0), sx: sx * v.turn, sy, white: glow * 0.55 + (v.pop > 1.15 && v.joy > 0.6 ? 0.12 : 0) });
     if (this.picking && this.picking.ok(p)) {
       const on = p.id === this.picked;
       g.spr(g.get('fx/halo'), x, y, (p.r * (on ? 1.42 : 1.3)) / 64, { tint: on ? 0xffe08a : 0xffffff, alpha: on ? 1 : 0.4 + 0.2 * Math.sin(this.t * 6 + p.id), add: true });
@@ -943,7 +954,7 @@ export class Stage {
     const ty = game.dropY() - y;
     const n = Math.hypot(tx, ty) || 1;
     const mood = this.mood(p, v);
-    drawFace(this.g, f, x, y, p.r * v.pop, v.ang, mood, { lookX: tx / n, lookY: ty / n, blink: v.blink > 0 });
+    drawFace(this.g, f, x, y, p.r * v.pop, v.ang, mood, { lookX: tx / n, lookY: ty / n, blink: v.blink > 0, turn: v.turn });
     if (mood === 'sleep' && p.r > 26) {
       const t = (this.t * 0.45 + p.id * 0.37) % 1;
       this.g.spr(this.g.get('fx/zed'), x + p.r * (0.55 + 0.25 * Math.sin(t * 5)), y - p.r * (0.6 + t * 0.7), (5 + t * 7) / 64, { alpha: Math.sin(t * Math.PI) * 0.8 });

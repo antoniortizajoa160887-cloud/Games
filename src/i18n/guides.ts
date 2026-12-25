@@ -12,7 +12,7 @@ export interface Page {
 const P = (n: number) => `pieces-space/${n}`;
 
 const AIM: Page = {
-  scene: [['luma-ufo/idle', 50, 24, 40, 'sway'], [P(4), 50, 56, 13, 'sway'], ['icons/hand', 62, 84, 15, 'sway']],
+  scene: [['luma-ufo/idle', 50, 33, 36, 'sway'], [P(4), 50, 64, 12, 'sway'], ['icons/hand', 62, 84, 14, 'sway']],
   en: ['Aim and drop', 'Slide your finger to aim. Lift it and Luma lets the piece fall.'],
   es: ['Apunta y suelta', 'Desliza el dedo para apuntar. Levántalo y Luma deja caer la pieza.'],
 };
@@ -22,7 +22,7 @@ const JOIN: Page = {
   es: ['Las iguales se unen', 'Dos piezas iguales que se tocan se vuelven la siguiente, más grande. Hay 11 tamaños.'],
 };
 const TOP: Page = {
-  scene: [[P(9), 24, 74, 34], [P(8), 60, 76, 28], [P(6), 84, 78, 20], [P(5), 44, 40, 17, 'float'], [P(7), 72, 42, 22], ['luma-ufo/worried', 24, 22, 30, 'float']],
+  scene: [[P(9), 24, 74, 34], [P(8), 60, 76, 28], [P(6), 84, 78, 20], [P(5), 44, 40, 17, 'float'], [P(7), 72, 42, 22], ['luma-ufo/worried', 24, 28, 26, 'float']],
   en: ['Mind the line', 'If the pile stays above the dotted line for three seconds, the game ends.'],
   es: ['Cuidado con la línea', 'Si la pila pasa la línea de puntos por tres segundos, el juego termina.'],
 };
@@ -59,22 +59,22 @@ export const GUIDES: Record<GameId, Page[]> = {
       es: ['Deseos y regalos', 'Luma pide deseos: cúmplelos y ganas monedas y un Pulso. Abre las cápsulas con uniones a su lado.'],
     }, HELP],
   rush: [AIM, JOIN, {
-    scene: [['covers/rush', 50, 50, 60]],
+    scene: [['covers/rush', 50, 50, 100]],
     en: ['Beat the clock', 'You have 75 seconds. Big joins and chains add time.'],
     es: ['Gánale al reloj', 'Tienes 75 segundos. Las uniones grandes y las cadenas suman tiempo.'],
   }],
   tiny: [AIM, JOIN, {
-    scene: [['covers/tiny', 50, 50, 60]],
+    scene: [['covers/tiny', 50, 50, 100]],
     en: ['Very little room', 'This dome is tiny. Plan every drop and keep the pile low.'],
     es: ['Muy poco espacio', 'Este domo es diminuto. Piensa cada pieza y mantén baja la pila.'],
   }],
   zen: [AIM, JOIN, {
-    scene: [['covers/zen', 50, 50, 60]],
+    scene: [['covers/zen', 50, 50, 100]],
     en: ['No hurry', 'There is no end here. When the dome is full, Luma tidies up. Leave whenever you like.'],
     es: ['Sin prisa', 'Aquí no hay final. Si el domo se llena, Luma lo ordena. Sal cuando quieras.'],
   }],
   daily: [{
-    scene: [['covers/daily', 50, 50, 60]],
+    scene: [['covers/daily', 50, 50, 100]],
     en: ['One dome a day', 'Every day has a new dome, and everybody gets the same pieces in it.'],
     es: ['Un domo por día', 'Cada día hay un domo nuevo y todos reciben las mismas piezas.'],
   }, {
@@ -83,7 +83,7 @@ export const GUIDES: Record<GameId, Page[]> = {
     es: ['Tres marcas', 'Cincuenta piezas y todos los puntos que puedas. Bronce, plata y oro pagan monedas una vez al día.'],
   }],
   lines: [{
-    scene: [['covers/lines', 50, 50, 60]],
+    scene: [['covers/lines', 50, 50, 100]],
     en: ['One line', 'Draw the whole figure without lifting your finger. Go over every line exactly once.'],
     es: ['Una sola línea', 'Dibuja toda la figura sin levantar el dedo. Pasa por cada línea una sola vez.'],
   }, {
@@ -114,7 +114,7 @@ export const GUIDES: Record<GameId, Page[]> = {
     es: ['Llega al Sol', 'Después de cada jugada aparece un planeta pequeño. Termina cuando nada se mueve. Puedes deshacer tres veces.'],
   }],
   blocks: [{
-    scene: [['covers/blocks', 50, 50, 60]],
+    scene: [['covers/blocks', 50, 50, 100]],
     en: ['Drag and drop', 'Drag a shape onto the board. It floats above your finger, so you always see where it goes.'],
     es: ['Arrastra y suelta', 'Arrastra una figura al tablero. Flota encima de tu dedo para que siempre veas dónde cae.'],
   }, {

@@ -383,7 +383,8 @@ export class Play implements Screen {
 
   private small(el: HTMLElement, tier: number) {
     const name = `pieces-${this.theme}/${tier}`;
-    if (el.dataset.pic !== name) {
+    if (el.dataset.tier !== name) {
+      el.dataset.tier = name;
       setPic(el, name);
       el.style.setProperty('--s', String([0, 0.62, 0.7, 0.78, 0.88, 1][Math.min(5, tier)] ?? 0.9));
       if (tier === WILD) el.style.setProperty('--s', '.8');

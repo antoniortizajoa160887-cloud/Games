@@ -127,14 +127,22 @@ BODY = {
     'gems': [1.0, 1.05, 1.0, 1.03, 1.03, 1.0, 1.0, 1.0, 1.04, 1.0, 1.02, 1.0],
     'sweets': [1.0, 1.0, 1.0, 1.0, 1.05, 1.0, 1.0, 1.02, 1.02, 1.0, 1.0, 1.0],
 }
-# hand corrections of the body circle (dx, dy, dr as a part of the radius)
-FIX = {}
+# hand corrections of the body circle (dx, dy, dr as a part of the radius): fins and arms stay inside the glass
+FIX = {
+    ('sea', 4): (.08, 0, .13), ('sea', 6): (0, .06, .06), ('sea', 7): (0, .14, .12), ('sea', 8): (0, .04, .1),
+    ('sea', 9): (0, -.05, .1), ('sea', 10): (0, -.06, .12), ('sea', 11): (.08, -.06, .12),
+}
+# degrees to turn a sprite to the left: the ring of the planet runs from corner to corner, so it is not wider than high
+TURN = {('space', 9): 21}
 SRC = {'space': 'p_space2', 'sea': 'p_sea', 'gems': 'p_gems', 'sweets': 'p_sweets'}
 for theme, src in SRC.items():
     if not want('pieces-' + theme):
         continue
     out = []
     for i, c in enumerate(cells(load(src), 4, 3)):
+        if (theme, i + 1) in TURN:
+            c = c.convert('RGBa').rotate(TURN[theme, i + 1], Image.BICUBIC, expand=True).convert('RGBA')
+            c = c.crop(c.getchannel('A').getbbox())
         cx, cy, r = body(c)
         dx, dy, dr = FIX.get((theme, i + 1), (0, 0, 0))
         cx, cy, r = cx + dx * r, cy + dy * r, r * (1 + dr) * BODY[theme][i]

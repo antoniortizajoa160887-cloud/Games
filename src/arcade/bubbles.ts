@@ -1,5 +1,5 @@
 /** Bubble Nebula: aim, bounce off the walls, pop three of a colour. */
-import { sound } from '../audio/audio';
+import { sound, type Track } from '../audio/audio';
 import { clamp, clamp01, damp, ease, lerp } from '../core/math';
 import { Rng } from '../core/rng';
 import { t } from '../i18n';
@@ -20,6 +20,7 @@ interface View { ball: Ball; x: number; y: number; /** pushed aside by a hit, di
 export class BubblesGame extends Arcade {
   readonly sheets = ['bubbles', 'luma-ufo'];
   readonly bg = 'bg-nebula';
+  override track: Track = 'sweets';
   private rules!: Bubbles;
   private board!: Board;
   private d = 1;

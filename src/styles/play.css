@@ -201,7 +201,7 @@
 @keyframes scenepop { 0%, 30% { transform: scale(0); } 42% { transform: scale(1.25); } 50%, 92% { transform: none; } 100% { transform: scale(0); } }
 @keyframes near { 0%, 12% { transform: none; } 34%, 92% { transform: translateX(8%); } }
 @keyframes near2 { 0%, 12% { transform: none; } 34%, 92% { transform: translateX(-8%); } }
-@keyframes sway { 0%, 100% { transform: translateX(-18%); } 50% { transform: translateX(18%); } }
+@keyframes sway { 0%, 100% { margin-left: -7%; } 50% { margin-left: 7%; } }
 @keyframes fall { 0% { transform: translateY(-120%); opacity: 0; } 20% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translateY(170%); opacity: 0; } }
 @keyframes riseup { 0%, 20% { transform: none; } 80%, 100% { transform: translateY(-190%); } }
 .gpage { animation: fade .2s; }
