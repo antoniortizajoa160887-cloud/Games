@@ -287,6 +287,7 @@ export function openSheet(o: SheetOpts): Sheet {
       if (!open) return;
       open = false;
       stack.splice(stack.indexOf(s), 1);
+      el.app.classList.toggle('asked', stack.length > 0);
       shade.classList.add('out');
       setTimeout(() => shade.remove(), 180);
       o.onClose?.();
@@ -300,6 +301,7 @@ export function openSheet(o: SheetOpts): Sheet {
   };
   if (closable) shade.addEventListener('click', e => e.target === shade && s.back());
   stack.push(s);
+  el.app.classList.add('asked');
   el.sheets.append(shade);
   sound.play('open');
   return s;

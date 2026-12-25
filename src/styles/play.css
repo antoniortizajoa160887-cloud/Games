@@ -29,6 +29,9 @@
 .slot > .pic { position: absolute; left: 50%; top: 2.5rem; width: calc(3.7rem * var(--s, 1)); translate: -50% -50%; filter: drop-shadow(0 .2rem .3rem rgba(0, 0, 0, .4)); }
 .slot .bag { position: absolute; left: 50%; top: 2.5rem; translate: -50% -50%; opacity: .55; }
 .slot .bag .pic { width: 2.8rem; filter: brightness(0) invert(1) opacity(.3); }
+.slot { transition: background .2s; }
+.slot.over { background: rgba(14, 22, 66, .22); }
+.slot.over small { opacity: .4; }
 .slot.used { opacity: .55; }
 .pocket:active { transform: scale(.93); }
 .queue .n1 { left: 2.2rem; }
@@ -101,7 +104,7 @@
 
 /* ------------------------------------------------------------ cards that come up while playing */
 .tippic { display: grid; place-items: center; height: 11rem; margin: 0 0 1rem; }
-.tippic .pic { width: 10.5rem; max-height: 100%; animation: float 2.6s ease-in-out infinite; filter: drop-shadow(0 .6rem .8rem rgba(60, 40, 110, .3)); }
+.tippic .pic { width: auto; height: 11rem; animation: float 2.6s ease-in-out infinite; filter: drop-shadow(0 .6rem .8rem rgba(60, 40, 110, .3)); }
 .tippic.tall { height: 14rem; }
 .tippic.tall .pic { width: auto; height: 14rem; }
 .tipcard h3 { text-align: center; font-size: 2.2rem; margin-bottom: .5rem; }
@@ -133,8 +136,8 @@
 .gain .pic { width: 2.4rem; }
 .gain b { font-size: 2.4rem; color: #b86a00; }
 .gain b + * { margin-left: .4rem; }
-.foot .side { flex: none; width: 5rem; height: 5rem; border-radius: 1.6rem; background: linear-gradient(#fff, #f1ecff); color: var(--dusk); box-shadow: 0 .45rem 0 #c6bfe2; }
-.foot .side .pic { width: 3.2rem; }
+.foot .also { flex: none; width: 5rem; height: 5rem; border-radius: 1.6rem; background: linear-gradient(#fff, #f1ecff); color: var(--dusk); box-shadow: 0 .45rem 0 #c6bfe2; }
+.foot .also .pic { width: 3.2rem; }
 .scoreline { display: grid; justify-items: center; }
 .scoreline small { font-weight: 800; color: var(--soft); font-size: 1.4rem; }
 .scoreline .rec { color: #e0702a; }
@@ -146,6 +149,7 @@
 .fact { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 7.6rem; gap: .2rem; padding: .8rem .4rem; border-radius: 1.6rem; background: #fff; box-shadow: 0 .2rem 0 var(--line); text-align: center; }
 .fact .pic { width: 3rem; max-height: 3.4rem; margin-bottom: auto; }
 .fact b { font-size: 1.9rem; line-height: 1; }
+.fact b.name { font-size: 1.35rem; line-height: 1.05; }
 .fact small { font-size: 1.15rem; line-height: 1.1; color: var(--soft); font-weight: 700; }
 .isle { display: grid; place-items: center; }
 .isle .pic { width: 24rem; animation: float 4s ease-in-out infinite; }
@@ -196,3 +200,10 @@
 .guidelist { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
 .guidelist button { display: grid; justify-items: center; gap: .4rem; padding: .7rem .7rem .9rem; border-radius: 1.8rem; background: #fff; box-shadow: 0 .25rem 0 var(--line); font: 800 1.4rem/1.05 var(--display); color: var(--text); }
 .guidelist .pic { width: 100%; border-radius: 1.3rem; }
+
+/* notes stay out of the way of the dome */
+#app.playing:not(.asked) #toasts { top: auto; bottom: calc(var(--sb) + 7.6rem); flex-direction: column-reverse; }
+#app.playing:not(.asked) .toast { gap: .8rem; padding: .5rem 1.4rem .5rem .6rem; border-radius: 1.6rem; animation-name: lift; }
+#app.playing:not(.asked) .toast .pic { width: 3.2rem; }
+#app.playing:not(.asked) .toast.out { transform: translateY(1.5rem); }
+@keyframes lift { from { transform: translateY(3rem) scale(.8); opacity: 0; } }

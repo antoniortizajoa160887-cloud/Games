@@ -66,7 +66,7 @@ interface Flyer {
   tier: number;
 }
 
-interface Popup { text: string; x: number; y: number; t: number; dur: number; size: number; fill: string; edge?: string; rise: number }
+interface Popup { text: string; x: number; y: number; t: number; dur: number; size: number; fill: string; edge?: string; rise: number; /** a new word with the same tag takes the place of the old one */ tag?: string }
 
 type Mood = 'open' | 'joy' | 'ouch' | 'worry' | 'sleep' | 'hope';
 
@@ -243,6 +243,7 @@ export class Stage {
   // ------------------------------------------------------------------ reactions
 
   say(text: string, x: number, y: number, o: Partial<Popup> = {}) {
+    if (o.tag) this.popups = this.popups.filter(p => p.tag !== o.tag);
     this.popups.push({ text, x, y, t: 0, dur: 0.95, size: 22, fill: '#fff7e8', rise: 40, ...o });
     if (this.popups.length > 14) this.popups.shift();
   }
@@ -633,8 +634,13 @@ export class Stage {
     this.kick(10);
   }
 
+  /** where Luma floats, in CSS pixels of the screen */
+  lumaX() {
+    return this.dx + this.aimX * this.scale;
+  }
+
   private bossY() {
-    return this.opts.insets.top + 66 + Math.sin(this.t * 1.7) * 4;
+    return this.opts.insets.top + 72 + Math.sin(this.t * 1.7) * 4;
   }
 
   // ------------------------------------------------------------------ painting

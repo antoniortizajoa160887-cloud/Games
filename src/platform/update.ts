@@ -8,23 +8,30 @@ import { isNative, openOutside } from './native';
 
 declare const __BUILD_ID__: string;
 declare const __APP_VERSION__: string;
+declare const __BUILD_RUN__: number;
 /** The id of the build that is running (see vite.config.ts). */
 export const BUILD_ID = __BUILD_ID__;
 export const APP_VERSION = __APP_VERSION__;
+/** The number of the GitHub build that made this APK, 0 for a build made by hand. */
+export const BUILD_RUN = __BUILD_RUN__;
 
 const REPO = 'antoniortizajoa160887-cloud/Games';
 export const RELEASE_PAGE = `https://github.com/${REPO}/releases/tag/apk-latest`;
 const RELEASE = `https://api.github.com/repos/${REPO}/releases/tags/apk-latest`;
 const EVERY = 30 * 60 * 1000;
 
-export interface Latest { build: string; download: string }
+export interface Latest { build: string; run: number; download: string }
 
 /** Reads the build id and the APK link out of the release. */
 export function readRelease(rel: { body?: string | null; assets?: { name: string; browser_download_url: string }[] }): Latest | null {
   const build = /build:\s*([0-9a-f]+)/.exec(rel.body ?? '')?.[1];
+  const run = Number(/run (\d+)/.exec(rel.body ?? '')?.[1] ?? Infinity);
   const apk = rel.assets?.find(a => a.name.endsWith('.apk'));
-  return build && apk ? { build, download: apk.browser_download_url } : null;
+  return build && apk ? { build, run, download: apk.browser_download_url } : null;
 }
+
+/** Only a later build counts: Android would refuse to install an older one over this one. */
+export const isNewer = (l: Latest, build = BUILD_ID, run = BUILD_RUN) => l.build !== build && l.run > run;
 
 let shown = false;
 let last = 0;
@@ -51,7 +58,7 @@ export async function checkForUpdate(force = false): Promise<'new' | 'same' | 'u
     if (!r.ok) return 'unknown';
     const latest = readRelease(await r.json());
     if (!latest) return 'unknown';
-    if (latest.build === BUILD_ID) return 'same';
+    if (!isNewer(latest)) return 'same';
     if (force) shown = false;
     tell(latest);
     return 'new';

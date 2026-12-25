@@ -13,15 +13,15 @@ export const rushBonus = (tier: number, chain: number) => (tier >= 5 ? tier - 3 
 
 interface Day { shape: ShapeId; gadgets?: Gadget[]; start?: Placement[]; marks: [number, number, number] }
 
-/** One dome for each day of the week, Sunday first. The marks come from the test bots (tests/daily.test.ts prints them). */
+/** One dome for each day of the week, Sunday first. The marks come from the test bots (npm run marks). */
 export const DAYS: Day[] = [
-  { shape: 'jar', gadgets: [{ k: 'jelly', rest: 0.6 }], marks: [700, 1000, 1350] },
-  { shape: 'jar', marks: [700, 1000, 1350] },
-  { shape: 'bowl', marks: [700, 1000, 1350] },
-  { shape: 'jar', gadgets: [{ k: 'well', x: 0.5, y: 0.66, reach: 150, pull: 2200 }], marks: [700, 1000, 1350] },
-  { shape: 'hill', marks: [700, 1000, 1350] },
-  { shape: 'jar', gadgets: [{ k: 'tide', deg: 11, secs: 9 }], marks: [700, 1000, 1350] },
-  { shape: 'steps', marks: [700, 1000, 1350] },
+  { shape: 'jar', gadgets: [{ k: 'jelly', rest: 0.6 }], marks: [550, 650, 750] },
+  { shape: 'jar', marks: [525, 625, 750] },
+  { shape: 'bowl', marks: [600, 700, 825] },
+  { shape: 'jar', gadgets: [{ k: 'well', x: 0.5, y: 0.66, reach: 150, pull: 2200 }], marks: [550, 650, 775] },
+  { shape: 'hill', marks: [550, 650, 825] },
+  { shape: 'jar', gadgets: [{ k: 'tide', deg: 11, secs: 9 }], marks: [500, 625, 800] },
+  { shape: 'steps', marks: [550, 625, 750] },
 ];
 export const DAILY_PRIZES = [40, 70, 120];
 

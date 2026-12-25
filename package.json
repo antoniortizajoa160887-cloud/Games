@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
-    "tune": "rolldown tools/tune.ts --file node_modules/.cache/tune.mjs --platform node --log-level silent && node node_modules/.cache/tune.mjs"
+    "tune": "rolldown tools/tune.ts --file node_modules/.cache/tune.mjs --platform node --log-level silent && node node_modules/.cache/tune.mjs",
+    "marks": "rolldown tools/marks.ts --file node_modules/.cache/marks.mjs --platform node --log-level silent && node node_modules/.cache/marks.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",

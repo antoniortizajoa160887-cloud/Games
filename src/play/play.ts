@@ -2,7 +2,7 @@
 import { sound, type Track } from '../audio/audio';
 import { clamp, clamp01 } from '../core/math';
 import { LEVELS, levelConfig, worldOf, WORLDS, type ThemeId } from '../data/levels';
-import { TIERS, WILD } from '../data/tiers';
+import { radiusOf, TIERS, WILD } from '../data/tiers';
 import type { Gfx } from '../engine/gfx';
 import { legend, num, clock, pieceName, t, tk } from '../i18n';
 import { buzz } from '../platform/native';
@@ -269,6 +269,10 @@ export class Play implements Screen {
     }
     this.stage.draw();
     this.paint();
+    // the slots step back while Luma flies behind them
+    const x = this.stage.lumaX();
+    this.ui.queue.classList.toggle('over', x > view.w - 104 * view.u);
+    this.ui.pocket.classList.toggle('over', x < 104 * view.u);
   }
 
   // ------------------------------------------------------------------ HUD
@@ -656,7 +660,11 @@ export class Play implements Screen {
         if (e.tier >= 8) sound.play('shine', { vol: 0.24 + (e.tier - 8) * 0.12, delay: 0.05 });
         if (e.tier >= 9) sound.play('meow', { vol: 0.5, delay: 0.25 });
         buzz(e.tier >= 9 ? 'heavy' : e.tier >= 6 ? 'medium' : 'light');
-        if (e.chain >= 2) this.stage.say(tk('play.chain' + Math.min(5, e.chain)), e.x, Math.max(60, e.y - 46), { size: 22 + e.chain * 3, fill: e.chain >= 4 ? '#fff3a8>#ff9bd0' : '#ffffff>#bfe0ff', dur: 1.1 });
+        if (e.chain >= 2) {
+          const size = 22 + Math.min(6, e.chain) * 3;
+          const half = (size / this.stage.scale) * 1.7;
+          this.stage.say(tk('play.chain' + Math.min(5, e.chain)), clamp(e.x, half, g.dome.w - half), Math.max(60, e.y - radiusOf(e.tier) - 42), { size, fill: e.chain >= 4 ? '#fff3a8>#ff9bd0' : '#ffffff>#bfe0ff', dur: 1.1, tag: 'chain' });
+        }
         this.made(e.tier);
         const missions = count(profile, { d: 'make', tier: e.tier });
         if (e.chain > 1) {

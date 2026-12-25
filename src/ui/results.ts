@@ -46,9 +46,9 @@ export function showLevelWin(level: number, left: number, end: LevelEnd, go: Aft
         h('div', { class: 'gains' }, coinLine(end.coins), left > 0 ? h('div', { class: 'gain soft' }, pic(`pieces-${w.id}/3`), h('span', t('win.saved', { n: left }))) : null, end.first ? h('div', { class: 'gain soft' }, pic('icons/wheel'), h('span', t('win.spin'))) : null),
       ],
       foot: [
-        round('redo', t('again'), () => { s.close(); go.again(); }, 'side'),
+        round('redo', t('again'), () => { s.close(); go.again(); }, 'also'),
         next ? btn(t('win.next'), () => { s.close(); go.next?.(next); }, 'gold glow') : btn(t('win.map'), () => void exitGame('map'), 'gold glow'),
-        round('icons/map', t('win.map'), () => void exitGame('map'), 'side'),
+        round('icons/map', t('win.map'), () => void exitGame('map'), 'also'),
       ],
     });
     const lit = [...row.querySelectorAll<HTMLElement>('.lit.yes')];
@@ -117,7 +117,7 @@ export function showRunEnd(mode: DomeMode, g: Game, bonus: number, go: After) {
     medals: marks ? marks.map((_, i) => got.includes(i)) : undefined,
     facts: [
       [pic('icons/star'), num(g.merges), t('end.merges')], [pic('icons/magnet'), `x${g.bestChain}`, t('end.chain')],
-      [pic(`pieces-${profile.settings.theme}/${Math.max(1, g.best)}`), '', g.best ? pieceName(profile.settings.theme, g.best) : t('end.biggest')],
+      [pic(`pieces-${profile.settings.theme}/${Math.max(1, g.best)}`), g.best ? pieceName(profile.settings.theme, g.best) : '0', t('end.biggest')],
     ],
     news: end, ...go,
   });
@@ -147,7 +147,7 @@ export function runSheet(o: RunSheet) {
         h('div', { class: 'tippic tall' }, pic(o.record ? 'luma/star' : o.happy ? 'luma/jump' : 'luma/wave')),
         h('div', { class: 'scoreline' }, h('small', t('score')), score, h('small', { class: o.record ? 'rec' : '' }, o.record ? t('newBest') : `${t('best')} ${num(o.best)}`)),
         o.medals ? h('div', { class: 'medals' }, o.medals.map((on, i) => pic(on ? `rewards/${['bronze', 'silver', 'gold'][i]}` : 'rewards/locked', on ? 'on' : ''))) : null,
-        o.facts ? h('div', { class: 'facts' }, o.facts.map(([p, v, l]) => h('div', { class: 'fact' }, p, v ? h('b', { class: 'num' }, v) : null, h('small', l)))) : null,
+        o.facts ? h('div', { class: 'facts' }, o.facts.map(([p, v, l]) => h('div', { class: 'fact' }, p, h('b', { class: /\d/.test(v) ? 'num' : 'name' }, v), h('small', l)))) : null,
         h('div', { class: 'gains' }, coinLine(o.coins)),
       ],
       foot: [btn(t('tab.home'), () => void exitGame(), 'white slim'), btn(t('again'), () => { s.close(); o.again(); }, 'gold glow')],
