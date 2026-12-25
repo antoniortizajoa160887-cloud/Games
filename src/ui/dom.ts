@@ -1,52 +1,96 @@
-type Child = Node | string | number | null | undefined | false;
-type Attrs = Record<string, unknown>;
+/** Small helpers to build the menus without a framework. */
+import { SHEETS, artUrl } from '../engine/gfx';
 
-/** Tiny element builder: h('button.big#play', { onclick }, 'Play'). */
-export function h<K extends keyof HTMLElementTagNameMap>(spec: K | string, attrs: Attrs = {}, ...children: Child[]): HTMLElement {
-  const m = /^([a-z0-9]+)?((?:[.#][\w-]+)*)$/i.exec(spec);
-  const tag = (m?.[1] || 'div') as K;
-  const el = document.createElement(tag);
-  for (const part of (m?.[2] ?? '').match(/[.#][\w-]+/g) ?? []) {
-    if (part[0] === '.') el.classList.add(part.slice(1));
-    else el.id = part.slice(1);
-  }
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined || v === null || v === false) continue;
-    if (k.startsWith('on') && typeof v === 'function') (el as unknown as Record<string, unknown>)[k] = v;
-    else if (k === 'style' && typeof v === 'string') el.setAttribute('style', v);
-    else if (k === 'html') el.innerHTML = String(v);
-    else el.setAttribute(k, v === true ? '' : String(v));
-  }
-  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
+export type Kid = Node | string | number | false | null | undefined | Kid[];
+type Handler = (e: Event) => void;
+export interface Props {
+  class?: string;
+  style?: string;
+  id?: string;
+  /** called on click */
+  tap?: Handler;
+  on?: Record<string, Handler>;
+  [attr: string]: unknown;
+}
+
+function add(el: Element, kid: Kid) {
+  if (Array.isArray(kid)) for (const k of kid) add(el, k);
+  else if (kid !== false && kid !== null && kid !== undefined) el.append(kid instanceof Node ? kid : String(kid));
+}
+
+/** h('div.card.big', { tap }, 'text', child) */
+export function h(tag: string, props?: Props | Kid, ...kids: Kid[]): HTMLElement {
+  const [name, ...classes] = tag.split('.');
+  const el = document.createElement(name || 'div');
+  if (classes.length) el.className = classes.join(' ');
+  if (props && typeof props === 'object' && !(props instanceof Node) && !Array.isArray(props)) {
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'class') el.className = `${el.className} ${v as string}`.trim();
+      else if (k === 'tap') el.addEventListener('click', v as Handler);
+      else if (k === 'on') for (const [e, f] of Object.entries(v as Record<string, Handler>)) el.addEventListener(e, f);
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+  } else if (props !== undefined) add(el, props as Kid);
+  add(el, kids);
   return el;
 }
 
-export function clear(el: HTMLElement) {
-  while (el.firstChild) el.firstChild.remove();
+const SVG = 'http://www.w3.org/2000/svg';
+export function svg(tag: string, attrs: Record<string, string | number> = {}, ...kids: SVGElement[]): SVGElement {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  el.append(...kids);
+  return el;
 }
 
-/** A short toast message at the top of the screen. */
-export function toast(text: string, ms = 1800) {
-  const t = h('div.toast', {}, text);
-  document.body.append(t);
-  requestAnimationFrame(() => t.classList.add('show'));
-  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, ms);
+/**
+ * A picture from the sheets, such as pic('icons/coin'). It has the right shape by itself;
+ * give it a width (or a height) with CSS.
+ */
+export function pic(name: string, cls = '', style = ''): HTMLElement {
+  const el = h('i', { class: `pic ${cls}`, 'aria-hidden': 'true' });
+  setPic(el, name);
+  if (style) el.style.cssText += style;
+  return el;
 }
 
-/** A short burst of confetti over the whole screen. */
-export function confetti(count = 70) {
-  const colors = ['#ffcf5a', '#ff7ad9', '#7ad0ff', '#9dff8a', '#ffffff', '#b58cff'];
-  const layer = h('div.confetti', {});
-  for (let i = 0; i < count; i++) {
-    const p = h('i', {});
-    p.style.left = `${Math.random() * 100}%`;
-    p.style.background = colors[i % colors.length];
-    p.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
-    p.style.setProperty('--r', `${(Math.random() - 0.5) * 1080}deg`);
-    p.style.animationDelay = `${Math.random() * 0.5}s`;
-    p.style.animationDuration = `${1.8 + Math.random() * 1.4}s`;
-    layer.append(p);
-  }
-  document.body.append(layer);
-  setTimeout(() => layer.remove(), 3800);
+export function setPic(el: HTMLElement, name: string) {
+  const cut = name.indexOf('/');
+  const sheet = cut < 0 ? name : name.slice(0, cut);
+  const info = SHEETS[sheet];
+  const s = cut < 0 ? [0, 0, info.w, info.h] : info.s[name.slice(cut + 1)];
+  if (!s) throw new Error(`no picture ${name}`);
+  const [x, y, w, hh] = s;
+  el.dataset.pic = name;
+  el.style.aspectRatio = `${w} / ${hh}`;
+  el.style.backgroundImage = `url(${artUrl(sheet)})`;
+  el.style.backgroundSize = `${(info.w / w) * 100}% ${(info.h / hh) * 100}%`;
+  el.style.backgroundPosition = `${info.w === w ? 0 : (x / (info.w - w)) * 100}% ${info.h === hh ? 0 : (y / (info.h - hh)) * 100}%`;
+}
+
+export function clear(el: Element) {
+  el.replaceChildren();
+  return el;
+}
+
+/** Runs an animation again from the start. */
+export function replay(el: HTMLElement, cls: string) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+/** Counts a number up inside an element. */
+export function roll(el: HTMLElement, from: number, to: number, ms = 700, fmt: (n: number) => string = String) {
+  const t0 = performance.now();
+  const run = (now: number) => {
+    const t = Math.min(1, (now - t0) / ms);
+    const e = 1 - (1 - t) ** 3;
+    el.textContent = fmt(Math.round(from + (to - from) * e));
+    if (t < 1 && el.isConnected) requestAnimationFrame(run);
+  };
+  requestAnimationFrame(run);
 }

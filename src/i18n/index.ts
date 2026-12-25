@@ -1,93 +1,39 @@
-/**
- * English and Spanish.
- *
- * The game is written in English. In Spanish, text is looked up in the Spanish table (./es.ts) as it reaches the
- * page: a watcher translates every text node that is added or changed. Keys with {0}-style holes cover text with
- * numbers or names in it ("Best {0}"); the holes are translated too. Text with no entry stays in English.
- * Canvas text does not pass through the page, so games call tr() for it.
- */
-import { profile } from '../save';
-import { ES } from './es';
+/** Text in the player's language. */
+import type { ThemeId } from '../data/levels';
+import { LEGENDS } from '../data/legends';
+import type { SkyId } from '../data/sky';
+import { profile } from '../save/store';
+import { en, type Key } from './en';
+import { es } from './es';
+import { NAMES } from './names';
 
 export type Lang = 'en' | 'es';
-
-/** Spanish for any es-* phone language, English otherwise. */
-export function deviceLang(): Lang {
-  const list = navigator.languages?.length ? navigator.languages : [navigator.language];
-  for (const l of list) {
-    const base = (l || '').toLowerCase().slice(0, 2);
-    if (base === 'es') return 'es';
-    if (base === 'en') return 'en';
-  }
-  return 'en';
-}
+export type { Key };
 
 export function lang(): Lang {
-  const c = profile.settings.lang ?? 'auto';
-  return c === 'auto' ? deviceLang() : c;
+  const set = profile.settings.lang;
+  if (set !== 'auto') return set;
+  return (navigator.languages?.[0] ?? navigator.language ?? 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
-interface Pattern { re: RegExp; out: string; weight: number }
-const exact = new Map<string, string>();
-const patterns: Pattern[] = [];
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-function compile() {
-  if (exact.size) return;
-  for (const [en, es] of Object.entries(ES)) {
-    if (!/\{\d\}/.test(en)) { exact.set(en, es); continue; }
-    let src = '', last = 0;
-    for (const m of en.matchAll(/\{(\d)\}/g)) {
-      src += escape(en.slice(last, m.index)) + `(?<h${m[1]}>.+?)`;
-      last = m.index! + m[0].length;
-    }
-    src += escape(en.slice(last));
-    patterns.push({ re: new RegExp(`^${src}$`, 's'), out: es, weight: en.replace(/\{\d\}/g, '').length });
-  }
-  patterns.sort((a, b) => b.weight - a.weight);
+export function t(key: Key, vars: Record<string, string | number> = {}): string {
+  let s: string = (lang() === 'es' ? es : en)[key];
+  if (s.includes('|')) s = s.split('|')[vars.n === 1 ? 0 : 1];
+  return s.replace(/\{(\w+)\}/g, (_, k: string) => {
+    const v = vars[k];
+    return typeof v === 'number' ? num(v) : String(v ?? '');
+  });
 }
 
-function core(s: string): string {
-  const hit = exact.get(s);
-  if (hit !== undefined) return hit;
-  for (const p of patterns) {
-    const m = p.re.exec(s);
-    if (m) return p.out.replace(/\{(\d)\}/g, (_, n: string) => core(m.groups?.[`h${n}`] ?? ''));
-  }
-  return s;
-}
+/** Any text key that is put together from parts, such as `tk('game.' + id)`. */
+export const tk = (key: string, vars?: Record<string, string | number>) => t(key as Key, vars);
 
-/** The text in the current language (keeps leading and trailing spaces). */
-export function tr(s: string): string {
-  if (lang() !== 'es' || !s.trim()) return s;
-  compile();
-  const lead = s.match(/^\s*/)![0], trail = s.match(/\s*$/)![0];
-  return lead + core(s.trim()) + trail;
-}
+/** 12500 as 12,500 (used in Mexico and the US alike). */
+export const num = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-const done = new WeakMap<Text, string>();
+export const pieceName = (theme: ThemeId, tier: number) => NAMES[lang()][theme][tier - 1];
 
-function fix(node: Text) {
-  if (done.get(node) === node.data) return;
-  if (node.parentElement?.closest('[data-i18n="off"]')) return;
-  const out = tr(node.data);
-  done.set(node, out);
-  if (out !== node.data) node.data = out;
-}
+/** [name, nickname, fact] */
+export const legend = (id: SkyId) => LEGENDS[id][lang()];
 
-function walk(n: Node) {
-  if (n.nodeType === Node.TEXT_NODE) fix(n as Text);
-  else n.childNodes.forEach(walk);
-}
-
-/** Starts translating the page; call once at start-up. */
-export function startI18n() {
-  document.documentElement.lang = lang();
-  new MutationObserver(list => {
-    if (lang() !== 'es') return;
-    for (const m of list) {
-      if (m.type === 'characterData') fix(m.target as Text);
-      else m.addedNodes.forEach(walk);
-    }
-  }).observe(document.body, { subtree: true, childList: true, characterData: true });
-}
+export const clock = (secs: number) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;

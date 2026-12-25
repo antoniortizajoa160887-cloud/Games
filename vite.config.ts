@@ -14,7 +14,9 @@ function hashTree(paths: string[]): string {
   for (const p of paths) walk(p);
   return h.digest('hex').slice(0, 12);
 }
-const BUILD_ID = process.env.BUILD_ID || hashTree(['index.html', 'src', 'public', 'package-lock.json']);
+const BUILD_ID = process.env.BUILD_ID || hashTree(['index.html', 'src', 'public', 'package-lock.json', 'capacitor.config.ts', 'android/app/src/main/java', 'android/app/src/main/res/values']);
+// GitHub counts its builds; the same number is the APK's version code
+const BUILD_RUN = Number(process.env.GITHUB_RUN_NUMBER) || 0;
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 
 const versionFile = (): Plugin => ({
@@ -28,6 +30,6 @@ const versionFile = (): Plugin => ({
 export default defineConfig({
   base: './',
   build: { outDir: 'dist', assetsInlineLimit: 0 },
-  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __APP_VERSION__: JSON.stringify(pkg.version), __BUILD_RUN__: BUILD_RUN },
   plugins: [versionFile()],
 });

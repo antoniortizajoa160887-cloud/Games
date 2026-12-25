@@ -1,147 +1,216 @@
-/** The Lucky Wheel, the Star Chest and trophy awards (rules in core/rewards.ts). */
-import { sfx } from '../audio';
-import { todayKey } from '../core/rng';
-import { CHEST_EVERY, chestPrizes, grant, newTrophies, WHEEL, wheelSlice, type Prize } from '../core/rewards';
-import { buzz } from '../platform';
-import { profile, save } from '../save';
-import { confetti, h, toast } from './dom';
+/** Lucky Wheel, Star Chest, missions and trophies. */
+import { sound } from '../audio/audio';
+import { Rng } from '../core/rng';
+import { num, t, tk } from '../i18n';
+import { buzz } from '../platform/native';
+import type { BoosterId } from '../save/profile';
+import { award, CHEST_EVERY, chestPrizes, claim, grant, missions, spinsReady, TROPHIES, WHEEL, wheelSlice, type MissionRow, type Prize } from '../save/rewards';
+import { profile, save } from '../save/store';
+import { flyCoins, openSheet, preload, refresh, syncCoins } from './app';
+import { hoursLeft } from './daily';
+import { clear, h, pic, replay, setPic, wait } from './dom';
+import { tellNews } from './news';
+import { btn, meter } from './parts';
 
-const POWER_ICON = { pop: '💥', swap: '🔄', boost: '⏫' } as const;
-const POWER_NAME = { pop: 'Pop', swap: 'Swap', boost: 'Boost' } as const;
-const SLICE_COLORS = ['#7a5cff', '#ff6fae', '#4fc3ff', '#ffb547', '#9b6bff', '#46d6a0', '#ff8a5c', '#ffd84a'];
+const ITEM_PIC: Record<BoosterId, string> = { pin: 'icons/pin', swap: 'icons/switch', wand: 'icons/wand' };
+export const prizePic = (z: Prize) => ('coins' in z ? 'icons/coin' : ITEM_PIC[z.item]);
+export const prizeText = (z: Prize) => ('coins' in z ? num(z.coins) : `x${z.n}`);
 
-export const freeSpinReady = () => profile.rewards.freeSpinDay !== todayKey();
-export const spinsWaiting = () => profile.rewards.spins + (freeSpinReady() ? 1 : 0);
-export const chestReady = () => profile.rewards.chest >= CHEST_EVERY;
-
-function prizeEl(p: Prize): HTMLElement {
-  return 'coins' in p
-    ? h('div.prize', {}, h('span.prize-icon', {}, '★'), h('span', {}, `+${p.coins} coins`))
-    : h('div.prize', {}, h('span.prize-icon', {}, POWER_ICON[p.power]), h('span', {}, `${POWER_NAME[p.power]} ×${p.count}`));
+function prizeTile(z: Prize, i = 0): HTMLElement {
+  return h('div', { class: 'prize', style: `--i:${i}` }, pic(prizePic(z)), h('b', { class: 'num' }, prizeText(z)), h('small', 'coins' in z ? t('coins', { n: z.coins }).replace(/^[\d,]+ /, '') : tk('item.' + z.item)));
 }
 
-/** Call once for every finished game: moves the Star Chest along. */
-export function gameFinished() {
-  profile.rewards.chest = Math.min(CHEST_EVERY, profile.rewards.chest + 1);
-  save();
-}
-
-/** Awards any trophies that were just earned, with a toast for each. */
-export function checkTrophies() {
-  const list = newTrophies(profile);
-  if (!list.length) return;
-  for (const t of list) {
-    profile.rewards.trophies.push(t.id);
-    profile.coins += t.reward;
-  }
-  save();
-  list.forEach((t, i) => setTimeout(() => { sfx.win(); toast(`🏆 ${t.name} · +${t.reward} ★`, 2600); }, 600 + i * 2800));
-}
-
-function sheet(...children: Array<HTMLElement | null>): { back: HTMLElement; close: () => void } {
-  const back = h('div.reward-back', {}, h('div.reward-card.panel.ornate', {}, ...children));
-  document.body.append(back);
-  return { back, close: () => back.remove() };
-}
-
-/** The Lucky Wheel. Uses a waiting spin, or today's free spin. */
-export function openWheel(onClose?: () => void) {
-  const n = WHEEL.length, step = 360 / n;
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '-100 -100 200 200');
-  svg.classList.add('wheel-svg');
-  let inner = '';
-  WHEEL.forEach((p, i) => {
-    const a0 = ((i * step - 90 - step / 2) * Math.PI) / 180, a1 = (((i + 1) * step - 90 - step / 2) * Math.PI) / 180;
-    inner += `<path d="M0 0 L${95 * Math.cos(a0)} ${95 * Math.sin(a0)} A95 95 0 0 1 ${95 * Math.cos(a1)} ${95 * Math.sin(a1)} Z" fill="${SLICE_COLORS[i]}" stroke="#2a1660" stroke-width="2"/>`;
-    const label = 'coins' in p ? `${p.coins}` : POWER_ICON[p.power];
-    const sub = 'coins' in p ? '★' : '×1';
-    inner += `<g transform="rotate(${i * step})"><text y="-58" text-anchor="middle" class="wl">${label}</text><text y="-40" text-anchor="middle" class="ws">${sub}</text></g>`;
+/** Shows what was won. */
+function showPrizes(list: Prize[], done?: () => void) {
+  const box = h('div', { class: 'prizes' }, list.map(prizeTile));
+  const s = openSheet({
+    title: t('prize.title'), closable: false, cls: 'prizesheet', body: h('div', { class: 'rays' }, box),
+    foot: btn(t('claim'), () => {
+      const coins = list.reduce((a, z) => a + ('coins' in z ? z.coins : 0), 0);
+      if (coins) flyCoins(box, coins);
+      s.close();
+    }, 'gold big'),
+    onClose: () => {
+      syncCoins();
+      done?.();
+    },
   });
-  inner += '<circle r="95" fill="none" stroke="#ffcf5a" stroke-width="5"/>';
-  for (let i = 0; i < n; i++) {
-    const a = ((i * step - 90 - step / 2) * Math.PI) / 180;
-    inner += `<circle cx="${95 * Math.cos(a)}" cy="${95 * Math.sin(a)}" r="3.5" fill="#fff6d0"/>`;
-  }
-  inner += '<circle r="16" fill="#ffcf5a" stroke="#8a4a08" stroke-width="3"/><text y="6" text-anchor="middle" class="wc">★</text>';
-  svg.innerHTML = inner;
-  const rotor = h('div.wheel-rotor', {}, svg);
-  const result = h('div.wheel-result', {});
-  const left = h('p.small', {}, '');
-  const spin = h('button.btn.primary', {}, '🎡 Spin');
-  const done = h('button.btn', {}, 'Close');
-  const { close } = sheet(h('h2', {}, 'Lucky Wheel'), h('div.wheel-wrap', {}, h('div.wheel-pointer', {}), rotor), result, left, spin, done);
-  let turned = 0;
-  let spinning = false;
-  const refresh = () => {
-    const w = spinsWaiting();
-    left.textContent = w ? `Spins left: ${w}` : 'Win a level for another spin, or come back tomorrow.';
-    spin.style.display = w ? '' : 'none';
-  };
-  refresh();
-  done.onclick = () => { if (spinning) return; sfx.click(); close(); onClose?.(); };
-  spin.onclick = () => {
-    if (spinning || !spinsWaiting()) return;
-    spinning = true;
-    if (freeSpinReady()) profile.rewards.freeSpinDay = todayKey();
-    else profile.rewards.spins--;
-    profile.rewards.spun++;
-    const slice = wheelSlice(Math.random());
-    const prize = WHEEL[slice];
-    grant(profile, prize);
-    save();
-    result.replaceChildren();
-    spin.setAttribute('disabled', '');
-    // Land on the slice with a little random offset inside it, after 5 full turns.
-    const target = 360 * 5 + (360 - slice * step) + (Math.random() - 0.5) * step * 0.6;
-    turned = turned - (turned % 360) + target;
-    rotor.style.transition = 'transform 4.2s cubic-bezier(0.12, 0.7, 0.18, 1)';
-    rotor.style.transform = `rotate(${turned}deg)`;
-    // Ticks that slow down with the wheel.
-    let tick = 0;
-    const ticker = () => { if (tick > 26) return; sfx.click(); tick++; setTimeout(ticker, 40 + tick * tick * 0.45); };
-    ticker();
-    setTimeout(() => {
-      spinning = false;
-      spin.removeAttribute('disabled');
-      result.replaceChildren(h('div.you-won', {}, 'You won'), prizeEl(prize));
-      ('coins' in prize && prize.coins >= 250) ? (sfx.supernova(), confetti(90)) : (sfx.coin(), confetti(40));
-      buzz(true);
-      refresh();
-      checkTrophies();
-    }, 4300);
-  };
+  list.forEach((_, i) => sound.play('shine', { delay: 0.1 + i * 0.16, vol: 0.5, rate: 0.9 + i * 0.12 }));
 }
 
-/** The Star Chest: opens when ready, with a shake, a burst and its prizes. */
-export function openChest(onClose?: () => void) {
-  if (!chestReady()) return;
-  const prizes = chestPrizes(profile.rewards.chestsOpened);
-  const big = prizes[0] && 'coins' in prizes[0] && prizes[0].coins > 150;
-  const box = h('div.chest-box', {}, '🎁');
-  const list = h('div.prize-list', {});
-  const open = h('button.btn.primary', {}, 'Open');
-  const done = h('button.btn', { style: 'display:none' }, 'Collect');
-  const { close } = sheet(h('h2', {}, big ? 'Big Star Chest!' : 'Star Chest'), h('p.small', {}, `You finished ${CHEST_EVERY} games.`), box, list, open, done);
-  open.onclick = () => {
-    open.style.display = 'none';
-    sfx.click();
-    box.classList.add('shake');
-    setTimeout(() => {
-      box.classList.remove('shake');
-      box.classList.add('burst');
-      box.textContent = '✨';
-      profile.rewards.chest = 0;
-      profile.rewards.chestsOpened++;
-      for (const p of prizes) grant(profile, p);
+// ---------------------------------------------------------------- wheel
+
+const SLICE = ['#5b78f7', '#ff8fa3', '#3ddc97', '#ffb52e', '#a67cf5', '#ff7b54', '#36c2e0', '#ffd84d'];
+
+function wheelFace(size: number): HTMLElement {
+  const face = h('div', { class: 'face' });
+  const step = 360 / WHEEL.length;
+  const stops = WHEEL.map((_, i) => `${SLICE[i]} ${i * step}deg ${(i + 1) * step}deg`).join(',');
+  face.append(h('div', { class: 'slices', style: `background:conic-gradient(from ${-step / 2}deg, ${stops})` }));
+  WHEEL.forEach((z, i) => face.append(h('div', { class: 'cell', style: `transform:rotate(${i * step}deg)` }, h('b', { class: 'num' }, prizeText(z)), pic(prizePic(z))), h('i', { class: 'spoke', style: `transform:rotate(${(i + 0.5) * step}deg)` })));
+  void size;
+  return face;
+}
+
+export function openWheel() {
+  void preload(['wheel', 'rewards']).then(() => {
+    const face = wheelFace(300);
+    const pointer = pic('rewards/pointer', 'pointer');
+    const info = h('p', { class: 'big' });
+    const foot = h('div', { class: 'row', style: 'width:100%;justify-content:center' });
+    let angle = 0;
+    let turning = false;
+    const s = openSheet({ title: t('wheel.title'), cls: 'wheelsheet', body: [h('div', { class: 'wheel' }, face, pic('wheel', 'rimpic'), pic('rewards/hub', 'hub'), pointer), info, h('p', t('wheel.text'))], foot });
+    const draw = () => {
+      const n = spinsReady(profile);
+      info.textContent = n ? t('wheel.left', { n }) : t('wheel.none', hoursLeft());
+      const b = btn(profile.spinDay !== profile.day.key ? t('wheel.free') : t('wheel.spin'), spin, 'gold big glow');
+      if (!n || turning) b.setAttribute('disabled', '');
+      clear(foot).append(b);
+    };
+    const spin = () => {
+      if (turning || !spinsReady(profile)) return;
+      turning = true;
+      if (profile.spinDay !== profile.day.key) profile.spinDay = profile.day.key;
+      else profile.spins--;
+      const i = wheelSlice(new Rng(Math.floor(Math.random() * 2 ** 31)));
+      const prize = WHEEL[i];
+      // the prize is written down at once, so closing the app loses nothing
+      grant(profile, prize);
+      profile.spun++;
+      const trophies = award(profile);
       save();
-      sfx.supernova();
-      buzz(true);
-      confetti(80);
-      prizes.forEach((p, i) => setTimeout(() => { list.append(prizeEl(p)); sfx.coin(); }, 300 + i * 260));
-      setTimeout(() => { done.style.display = ''; checkTrophies(); }, 400 + prizes.length * 260);
-    }, 1100);
+      draw();
+      s.el.classList.add('busy');
+      const step = 360 / WHEEL.length;
+      const from = angle;
+      const to = Math.ceil(from / 360) * 360 + 360 * 5 - i * step + (Math.random() - 0.5) * step * 0.62;
+      const t0 = performance.now();
+      const ms = 4300;
+      let last = Math.floor((from + step / 2) / step);
+      const run = (now: number) => {
+        const p = Math.min(1, (now - t0) / ms);
+        angle = from + (to - from) * (1 - (1 - p) ** 3.4);
+        face.style.transform = `rotate(${angle}deg)`;
+        const at = Math.floor((angle + step / 2) / step);
+        if (at !== last) {
+          last = at;
+          sound.play('tick', { rate: 0.9 + (1 - p) * 0.5, gap: 0.02 });
+          buzz('tick');
+          replay(pointer, 'knock');
+        }
+        if (p < 1) return void requestAnimationFrame(run);
+        turning = false;
+        s.el.classList.remove('busy');
+        sound.play('tada');
+        buzz('medium');
+        void wait(450).then(() => showPrizes([prize], () => {
+          draw();
+          refresh();
+          tellNews({ missions: [], trophies });
+        }));
+      };
+      requestAnimationFrame(run);
+    };
+    draw();
+  });
+}
+
+// ---------------------------------------------------------------- chest
+
+export function openChest() {
+  void preload(['rewards']).then(() => {
+    const ready = profile.chest >= CHEST_EVERY;
+    const box = pic('rewards/chest', ready ? 'ready' : '');
+    const row = h('div', { class: 'cheststars' }, [...Array(CHEST_EVERY)].map((_, i) => pic('icons/star', i < profile.chest ? '' : 'dark')));
+    let used = false;
+    const s = openSheet({
+      title: t('chest.title'), cls: 'chestsheet',
+      body: [h('div', { class: 'chestbox' }, h('i', { class: 'light' }), box), row, h('p', { class: 'big' }, ready ? '' : t('chest.need', { n: CHEST_EVERY - profile.chest })), h('p', t('chest.text'))],
+      foot: ready ? btn(t('chest.open'), async () => {
+        if (used) return;
+        used = true;
+        const prizes = chestPrizes(profile.chests);
+        for (const z of prizes) grant(profile, z);
+        profile.chest = 0;
+        profile.chests++;
+        const trophies = award(profile);
+        save();
+        box.classList.remove('ready');
+        replay(box, 'rattle');
+        sound.play('chest');
+        buzz('medium');
+        await wait(620);
+        setPic(box, 'rewards/chest-open');
+        s.el.classList.add('open');
+        buzz('heavy');
+        await wait(800);
+        s.close();
+        showPrizes(prizes, () => {
+          refresh();
+          tellNews({ missions: [], trophies });
+        });
+      }, 'gold big glow') : btn(t('ok'), () => s.close(), 'gold'),
+    });
+  });
+}
+
+// ---------------------------------------------------------------- missions
+
+const MISSION_PIC: Record<string, string> = { make: 'icons/target', merge: 'icons/star', chain: 'icons/switch', score: 'icons/crown', arcade: 'icons/arcade', stars: 'icons/star', level: 'icons/atlas', pulse: 'icons/magnet' };
+
+export function openMissions() {
+  const list = h('div', { class: 'col' });
+  const row = (m: MissionRow): HTMLElement => {
+    const done = m.got >= m.n;
+    const pay = h('span', { class: 'pay num' }, pic('icons/coin'), String(m.coins));
+    const el = h('div', { class: `card mission ${m.paid ? 'paid' : ''}` }, pic(m.kind === 'make' ? `pieces-space/${m.p}` : MISSION_PIC[m.kind]),
+      h('div', { class: 'grow' }, h('b', tk('mission.' + m.kind, { n: m.n, p: num(m.p) })), m.paid ? null : meter(m.got / m.n, `${num(m.got)}/${num(m.n)}`)),
+      m.paid ? h('span', { class: 'tickmark' }, '✓') : done ? btn(pay, () => {
+        if (!claim(profile, m)) return;
+        const trophies = award(profile);
+        save();
+        flyCoins(pay, m.coins);
+        buzz('light');
+        draw();
+        tellNews({ missions: [], trophies });
+      }, 'gold small glow') : pay);
+    return el;
   };
-  done.onclick = () => { sfx.click(); close(); onClose?.(); };
+  const draw = () => {
+    const all = missions(profile);
+    clear(list).append(h('div', { class: 'head' }, t('mission.today')), ...all.filter(m => m.board === 'day').map(row), h('div', { class: 'head' }, t('mission.week')), ...all.filter(m => m.board === 'week').map(row));
+  };
+  void preload(['pieces-space']).then(() => {
+    draw();
+    openSheet({ title: t('mission.title'), body: list, cls: 'missionsheet', onClose: refresh });
+  });
+}
+
+// ---------------------------------------------------------------- trophies
+
+export function openTrophies() {
+  void preload(['rewards', 'pieces-space', 'pieces-sea', 'pieces-gems', 'pieces-sweets', 'boss-space']).then(() => {
+    const info = h('div', { class: 'trophyinfo' });
+    const tell = (id: string) => {
+      const x = TROPHIES.find(o => o.id === id)!;
+      const [have, need] = x.at(profile);
+      const won = profile.trophies.includes(id);
+      clear(info).append(h('b', tk('trophy.' + id)), h('small', tk(`trophy.${id}.how`)), won ? h('span', { class: 'pay num' }, pic('icons/coin'), `+${x.coins}`) : meter(have / need, `${num(Math.min(have, need))}/${num(need)}`));
+    };
+    const grid = h('div', { class: 'trophies' }, TROPHIES.map(x => {
+      const won = profile.trophies.includes(x.id);
+      const b = h('button', { type: 'button', class: `medal ${won ? 'won' : ''} ${won && !profile.seen.includes('t.' + x.id) ? 'fresh' : ''}`, 'aria-label': tk('trophy.' + x.id), tap: () => {
+        sound.play('tap');
+        for (const o of grid.children) o.classList.toggle('on', o === b);
+        tell(x.id);
+      } }, pic(won ? `rewards/${x.medal}` : 'rewards/locked', 'coin'), pic(x.pic, 'face'));
+      return b;
+    }));
+    const s = openSheet({ title: t('trophy.title'), cls: 'trophysheet', body: [h('p', t('trophy.count', { n: profile.trophies.length, m: TROPHIES.length })), info, grid], onClose: refresh });
+    for (const id of profile.trophies) if (!profile.seen.includes('t.' + id)) profile.seen.push('t.' + id);
+    save();
+    void s;
+    tell(TROPHIES.find(x => !profile.trophies.includes(x.id))?.id ?? TROPHIES[0].id);
+  });
 }

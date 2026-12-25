@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1A1240</color>
+    <color name="ic_launcher_background">#1A2658</color>
+    <!-- the first colour of the splash in index.html, so the start has no flash -->
+    <color name="night">#1A2658</color>
 </resources>
