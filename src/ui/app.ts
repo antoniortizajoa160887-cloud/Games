@@ -282,6 +282,13 @@ export interface Sheet {
 }
 const stack: Sheet[] = [];
 
+/** What lies behind a card is out of reach, also for a keyboard or a screen reader. */
+function cover() {
+  const on = stack.length > 0;
+  el.app.classList.toggle('asked', on);
+  for (const part of [el.screens, el.hud, el.tabs]) part.inert = on;
+}
+
 export function openSheet(o: SheetOpts): Sheet {
   const closable = o.closable !== false;
   let open = true;
@@ -297,7 +304,7 @@ export function openSheet(o: SheetOpts): Sheet {
       if (!open) return;
       open = false;
       stack.splice(stack.indexOf(s), 1);
-      el.app.classList.toggle('asked', stack.length > 0);
+      cover();
       shade.classList.add('out');
       setTimeout(() => shade.remove(), 180);
       o.onClose?.();
@@ -311,7 +318,7 @@ export function openSheet(o: SheetOpts): Sheet {
   };
   if (closable) shade.addEventListener('click', e => e.target === shade && s.back());
   stack.push(s);
-  el.app.classList.add('asked');
+  cover();
   el.sheets.append(shade);
   sound.play('open');
   return s;

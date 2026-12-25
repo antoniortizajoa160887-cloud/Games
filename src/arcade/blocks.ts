@@ -168,6 +168,12 @@ export class BlocksGame extends Arcade {
     this.release();
   }
 
+  override cancel() {
+    if (!this.held || this.held.keys) return;
+    this.held.spot = null;
+    this.release();
+  }
+
   private release() {
     const f = this.held!;
     this.held = null;

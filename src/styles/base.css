@@ -46,7 +46,8 @@ h1, h2, h3, .num { font-family: var(--display); font-weight: 800; line-height: 1
 :focus { outline: none; }
 :focus-visible { outline: .25rem solid #fff; outline-offset: .2rem; }
 
-#app { position: absolute; inset: 0 auto 0 50%; transform: translateX(-50%); width: var(--w, 100vw); overflow: hidden; background: #1c2b62; contain: strict; }
+/* clip, not hidden: a hidden box still scrolls when something outside of it gets the focus */
+#app { position: absolute; inset: 0 auto 0 50%; transform: translateX(-50%); width: var(--w, 100vw); overflow: clip; background: #1c2b62; contain: strict; }
 #gl, #screens, #hud, #sheets, #toasts, #clouds { position: absolute; inset: 0; }
 #gl { width: 100%; height: 100%; display: none; touch-action: none; }
 #app.playing #gl { display: block; }
@@ -56,7 +57,7 @@ h1, h2, h3, .num { font-family: var(--display); font-weight: 800; line-height: 1
   body::before { content: ''; position: fixed; inset: -4rem; background: url(/art/bg-home.webp) center / cover; filter: blur(2.4rem) brightness(.5) saturate(1.15); }
   #app { box-shadow: 0 0 0 .2rem rgba(255, 255, 255, .16), 0 0 6rem rgba(5, 9, 32, .75); }
 }
-.screen { position: absolute; inset: 0; overflow: hidden; animation: fade .22s ease-out; }
+.screen { position: absolute; inset: 0; overflow: clip; animation: fade .22s ease-out; }
 @keyframes fade { from { opacity: 0; } }
 
 /* ------------------------------------------------------------ pictures and glyphs */
@@ -156,7 +157,7 @@ a.btn { text-decoration: none; }
   position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: calc(6.4rem + var(--sb)); padding: 0 .6rem var(--sb); display: flex; align-items: stretch;
   background: linear-gradient(#2c3f8f, #1c2b6b); box-shadow: 0 -.2rem 0 rgba(255, 255, 255, .22), 0 -1rem 2.4rem rgba(9, 13, 42, .35); transition: transform .26s var(--ease);
 }
-#app.playing #tabs, #tabs.gone { transform: translateY(140%); }
+#app.playing #tabs, #tabs.gone { transform: translateY(140%); visibility: hidden; transition: transform .26s var(--ease), visibility 0s .26s; }
 .tab { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: .7rem; color: #b9c4f5; font: 700 1.2rem/1 var(--display); }
 .tab .pic { width: 3.5rem; margin-bottom: .4rem; transition: transform .26s var(--pop); filter: saturate(.7) brightness(.86); }
 .tab.on { color: #fff; }

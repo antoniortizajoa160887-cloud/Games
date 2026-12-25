@@ -467,6 +467,11 @@ export class BubblesGame extends Arcade {
     this.path = null;
   }
 
+  override cancel() {
+    this.aiming = false;
+    this.path = null;
+  }
+
   override key(k: string, down: boolean, again: boolean): boolean {
     if (!['ArrowLeft', 'ArrowRight', ' ', 'ArrowUp', 'ArrowDown', 'a', 'd'].includes(k)) return false;
     if (!down) return true;

@@ -412,6 +412,10 @@ export class ShowerGame extends Arcade {
     else if (vy < -fast && -vy > Math.abs(vx) * 1.6 && f.sy - y > 40) this.swap();
   }
 
+  override cancel() {
+    this.finger.on = false;
+  }
+
   override key(k: string, down: boolean, again: boolean): boolean {
     const known = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'a', 'd', 's', 'w', 'x', 'z', 'c', ' ', 'Shift'];
     if (!known.includes(k)) return false;

@@ -65,6 +65,10 @@ export abstract class Arcade {
   down(_x: number, _y: number) {}
   move(_x: number, _y: number) {}
   up(_x: number, _y: number) {}
+  /** The finger is gone without letting go: a card opened, or the phone took the touch for itself. */
+  cancel() {
+    this.up(-1, -1);
+  }
   /** true when the key was for the game */
   key(_k: string, _down: boolean, _again: boolean): boolean {
     return false;
@@ -202,13 +206,19 @@ export class Host implements Screen {
       this.game.down(...at(e));
     });
     el.addEventListener('pointermove', e => this.holding && e.isPrimary && this.live() && this.game.move(...at(e)));
-    const end = (e: PointerEvent) => {
+    el.addEventListener('pointerup', e => {
       if (!this.holding || !e.isPrimary) return;
+      if (!this.live()) return this.letGo();
       this.holding = false;
-      if (this.live()) this.game.up(...at(e));
-    };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
+      this.game.up(...at(e));
+    });
+    el.addEventListener('pointercancel', () => this.letGo());
+  }
+
+  private letGo() {
+    if (!this.holding) return;
+    this.holding = false;
+    this.game.cancel();
   }
 
   private key(e: KeyboardEvent, down: boolean) {
@@ -232,7 +242,7 @@ export class Host implements Screen {
     if (this.live()) {
       a.t += dt;
       a.step(dt);
-    }
+    } else this.letGo();
     if (this.gone) return;
     const still = sheetsOpen() > 0 && !a.over;
     this.dt = still ? 0 : dt;
@@ -336,7 +346,7 @@ export class Host implements Screen {
 
   private pause() {
     if (this.game.over || sheetsOpen()) return;
-    this.holding = false;
+    this.letGo();
     openPause({ id: this.id, again: () => this.restart(), quit: () => void this.quit() });
   }
 
