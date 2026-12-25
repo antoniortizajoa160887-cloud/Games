@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { LEVEL_COUNT } from '../src/data/levels';
 import { dailyPlayed, endLevel, endRun, lostLevel, nextLevel } from '../src/save/finish';
 import { fresh, fromV1, repair } from '../src/save/profile';
+import { MARKS, MEDAL_COINS, medalsFor } from '../src/save/medals';
 import { CHEST_EVERY, chestPrizes, claim, count, grant, missions, spinsReady, TROPHIES, turnPages, WHEEL, WHEEL_ODDS } from '../src/save/rewards';
 import { profile } from '../src/save/store';
 
@@ -80,9 +81,29 @@ test('records only change when they are beaten, and a very long game does not br
   expect(endRun('gems', 5000)).toMatchObject({ record: true, was: 0 });
   expect(endRun('gems', 4000)).toMatchObject({ record: false, was: 5000 });
   expect(profile.best.gems).toBe(5000);
-  for (const id of ['endless', 'rush', 'tiny', 'zen', 'catcher', 'fusion', 'blocks', 'bubbles', 'comet', 'gems', 'pairs'] as const) {
-    expect(endRun(id, 10_000_000).coins).toBeLessThanOrEqual(160);
+  for (const id of ['endless', 'rush', 'tiny', 'zen', 'catcher', 'fusion', 'blocks', 'bubbles', 'comet', 'gems', 'pairs', 'shower'] as const) {
+    const medals = MARKS[id] ? MEDAL_COINS.reduce((a, b) => a + b, 0) : 0;
+    const first = endRun(id, 10_000_000).coins;
+    expect(first - (id === 'gems' ? 0 : medals), id).toBeLessThanOrEqual(160);
+    // the medals pay only once
+    expect(endRun(id, 10_000_000).coins, id).toBeLessThanOrEqual(160);
   }
+});
+
+test('a medal is paid when its points are reached for the first time', () => {
+  const [bronze, silver, gold] = MARKS.gems!;
+  expect(medalsFor('gems', bronze - 1)).toBe(0);
+  const plain = endRun('gems', bronze - 1);
+  const a = endRun('gems', bronze);
+  expect(a.medals).toBe(1);
+  expect(a.coins).toBeGreaterThanOrEqual(plain.coins + MEDAL_COINS[0]);
+  expect(profile.medals.gems).toBe(1);
+  expect(endRun('gems', silver - 1).coins).toBeLessThan(a.coins + MEDAL_COINS[1]);
+  const b = endRun('gems', gold);
+  expect(b.medals).toBe(3);
+  expect(profile.medals.gems).toBe(3);
+  expect(endRun('gems', gold).coins).toBe(b.coins - MEDAL_COINS[1] - MEDAL_COINS[2]);
+  for (const [id, m] of Object.entries(MARKS)) expect(m[0] < m[1] && m[1] < m[2], id).toBe(true);
 });
 
 test('seven finished games fill the chest, also the lost ones', () => {

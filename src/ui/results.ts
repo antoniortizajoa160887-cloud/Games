@@ -6,6 +6,7 @@ import { clock } from '../i18n';
 import { goalPic } from '../play/play';
 import { dayOf, DAILY_PRIZES, type DomeMode } from '../play/modes';
 import { dailyPlayed, endRun, type LevelEnd, type News } from '../save/finish';
+import { MEDALS } from '../save/medals';
 import { earn } from '../save/rewards';
 import { profile, save } from '../save/store';
 import type { Game } from '../sim/game';
@@ -113,8 +114,8 @@ export function showRunEnd(mode: DomeMode, g: Game, bonus: number, go: After) {
   save();
   runSheet({
     title: end.record ? t('newBest') : mode === 'rush' ? t('play.time') : t('end.title'),
-    happy: end.record || got.length > 0, score: g.score, best: Math.max(end.was, g.score), record: end.record, coins: end.coins,
-    medals: marks ? marks.map((_, i) => got.includes(i)) : undefined,
+    happy: end.record || got.length > 0 || end.medals > 0, score: g.score, best: Math.max(end.was, g.score), record: end.record, coins: end.coins,
+    marks: marks ?? end.marks, medals: marks ? got.length : end.medals,
     facts: [
       [pic('icons/star'), num(g.merges), t('end.merges')], [pic('icons/magnet'), `x${g.bestChain}`, t('end.chain')],
       [pic(`pieces-${profile.settings.theme}/${Math.max(1, g.best)}`), g.best ? pieceName(profile.settings.theme, g.best) : '0', t('end.biggest')],
@@ -130,7 +131,9 @@ export interface RunSheet {
   best: number;
   record: boolean;
   coins: number;
-  medals?: boolean[];
+  /** points for bronze, silver and gold, and how many of them were reached */
+  marks?: readonly number[];
+  medals?: number;
   facts?: [Kid, string, string][];
   news: News;
   again: () => void;
@@ -146,7 +149,7 @@ export function runSheet(o: RunSheet) {
       body: [
         h('div', { class: 'tippic tall' }, pic(o.record ? 'luma/star' : o.happy ? 'luma/jump' : 'luma/wave')),
         h('div', { class: 'scoreline' }, h('small', t('score')), score, h('small', { class: o.record ? 'rec' : '' }, o.record ? t('newBest') : `${t('best')} ${num(o.best)}`)),
-        o.medals ? h('div', { class: 'medals' }, o.medals.map((on, i) => pic(on ? `rewards/${['bronze', 'silver', 'gold'][i]}` : 'rewards/locked', on ? 'on' : ''))) : null,
+        o.marks ? h('div', { class: 'medals' }, o.marks.map((m, i) => h('span', { class: i < (o.medals ?? 0) ? 'on' : '' }, pic(i < (o.medals ?? 0) ? 'rewards/' + MEDALS[i] : 'rewards/locked'), h('small', { class: 'num' }, num(m))))) : null,
         o.facts ? h('div', { class: 'facts' }, o.facts.map(([p, v, l]) => h('div', { class: 'fact' }, p, h('b', { class: /\d/.test(v) ? 'num' : 'name' }, v), h('small', l)))) : null,
         h('div', { class: 'gains' }, coinLine(o.coins)),
       ],

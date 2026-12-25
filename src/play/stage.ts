@@ -1,9 +1,10 @@
 /** Draws a running dome game: the world behind it, the glass, the pieces with their faces, Luma and all the sparks. */
 import { angleTo, clamp, clamp01, damp, ease, lerp, smooth } from '../core/math';
-import { FACES, LOOKS, SKINS, TINTS, type Face, type Look, type SkinId, type ThemeId } from '../data/themes';
+import { FACES, LOOKS, SKINS, TINTS, type Look, type SkinId, type ThemeId } from '../data/themes';
 import { SKY, type Constellation, type SkyId } from '../data/sky';
 import { WILD, WILD_RADIUS, radiusOf } from '../data/tiers';
 import type { Gfx, Sprite } from '../engine/gfx';
+import { drawFace, type Mood } from '../engine/face';
 import { paintBasics, Words } from '../engine/paint';
 import { Particles } from '../engine/particles';
 import { OVER_SECONDS, type Game, type Piece } from '../sim/game';
@@ -67,8 +68,6 @@ interface Flyer {
 }
 
 interface Popup { text: string; x: number; y: number; t: number; dur: number; size: number; fill: string; edge?: string; rise: number; /** a new word with the same tag takes the place of the old one */ tag?: string }
-
-type Mood = 'open' | 'joy' | 'ouch' | 'worry' | 'sleep' | 'hope';
 
 const LUMA_W = 104;
 
@@ -150,8 +149,10 @@ export class Stage {
   }
 
   async load(o: StageOpts) {
-    await Promise.all(Stage.sheets(o).map(s => this.g.sheet(s)));
-    if (o.sky) void this.g.sheet('figures-' + o.world);
+    const need = Stage.sheets(o);
+    await Promise.all(need.map(s => this.g.sheet(s)));
+    if (o.sky) void this.g.sheet('figures-' + o.world).then(() => this.g.trim([...need, 'figures-' + o.world]));
+    else this.g.trim(need);
   }
 
   setGame(game: Game, opts: StageOpts) {
@@ -914,41 +915,6 @@ export class Stage {
     return 'open';
   }
 
-  /** Draws eyes and mouth on a piece. Used by the dome and by Luma's catch. */
-  face(f: Face, x: number, y: number, r: number, rot: number, mood: Mood, o: { lookX?: number; lookY?: number; blink?: boolean; alpha?: number; wide?: number } = {}) {
-    const g = this.g;
-    const c = Math.cos(rot);
-    const n = Math.sin(rot);
-    const s = f.s * r;
-    const at = (lx: number, ly: number) => [x + lx * c - ly * n, y + lx * n + ly * c] as const;
-    const lx = (o.lookX ?? 0) * 0.055 * r;
-    const ly = (o.lookY ?? 0) * 0.055 * r;
-    const cx = f.x * r;
-    const cy = f.y * r;
-    const alpha = o.alpha ?? 1;
-    // cheeks first
-    for (const e of [-1, 1]) {
-      const [bx, by] = at(cx + e * (f.gap * f.s + 0.17 * f.s) * r, cy + 0.23 * s);
-      g.spr(g.get('face/blush'), bx, by, (0.19 * s) / 48, { alpha: 0.8 * alpha, sx: 1.25 });
-    }
-    const eye = mood === 'joy' ? 'joy' : mood === 'ouch' ? 'ouch' : mood === 'sleep' || o.blink ? 'shut' : 'eye';
-    for (const e of [-1, 1]) {
-      const [ex, ey] = at(cx + e * f.gap * f.s * r + lx, cy + ly);
-      const k = ((eye === 'eye' ? 0.215 : 0.2) * s * (mood === 'hope' ? 1.12 : 1)) / 48;
-      g.spr(g.get('face/' + eye), ex, ey, k, { rot, alpha, sx: eye === 'ouch' ? -e : 1 });
-      if (mood === 'worry') {
-        const [bx, by] = at(cx + e * f.gap * f.s * r, cy - 0.27 * s);
-        g.spr(g.get('face/brow'), bx, by, (0.17 * s) / 48, { rot: rot + e * 0.15, alpha, sx: -e });
-      }
-    }
-    if (f.my) {
-      const m = mood === 'joy' || mood === 'hope' ? 'laugh' : mood === 'ouch' ? 'oh' : mood === 'worry' ? 'wavy' : mood === 'sleep' ? 'oh' : 'smile';
-      const [mx, my] = at(cx + lx * 0.7, cy + f.my * s * 0.9 + ly * 0.7);
-      const size = m === 'laugh' ? 0.2 : m === 'oh' ? (mood === 'sleep' ? 0.11 : 0.16) : 0.15;
-      g.spr(g.get('face/' + m), mx, my, (size * s) / 48, { rot, alpha });
-    }
-  }
-
   private faceOf(p: Piece, a: number) {
     if (p.kind !== 'piece' && p.kind !== 'wild') return;
     const v = this.view(p);
@@ -961,7 +927,7 @@ export class Stage {
     const ty = game.dropY() - y;
     const n = Math.hypot(tx, ty) || 1;
     const mood = this.mood(p, v);
-    this.face(f, x, y, p.r * v.pop, v.ang, mood, { lookX: tx / n, lookY: ty / n, blink: v.blink > 0 });
+    drawFace(this.g, f, x, y, p.r * v.pop, v.ang, mood, { lookX: tx / n, lookY: ty / n, blink: v.blink > 0 });
     if (mood === 'sleep' && p.r > 26) {
       const t = (this.t * 0.45 + p.id * 0.37) % 1;
       this.g.spr(this.g.get('fx/zed'), x + p.r * (0.55 + 0.25 * Math.sin(t * 5)), y - p.r * (0.6 + t * 0.7), (5 + t * 7) / 64, { alpha: Math.sin(t * Math.PI) * 0.8 });
@@ -1031,7 +997,7 @@ export class Stage {
       const py = y + bob * 0.8;
       if (tier === WILD) g.spr(g.get('fx/glow'), px, py, (WILD_RADIUS * 2.6) / 64, { tint: 0xe5b3ff, alpha: 0.6, add: true });
       g.spr(s, px, py, rr / s.r, { rot: -tilt * 1.4 + Math.sin(this.t * 2) * 0.05 });
-      if (this.opts.faces) this.face(FACES[this.opts.theme][tier - 1], px, py, rr, -tilt * 1.4, 'open', { lookY: 1, lookX: tilt * 3, blink: this.t % 3.4 < 0.12 });
+      if (this.opts.faces) drawFace(g, FACES[this.opts.theme][tier - 1], px, py, rr, -tilt * 1.4, 'open', { lookY: 1, lookX: tilt * 3, blink: this.t % 3.4 < 0.12 });
     }
     const mood = this.luma === 'idle' ? (this.danger > 0.5 ? 'worried' : this.picking ? 'aim' : 'idle') : this.luma;
     const u = g.get('luma-ufo/' + mood);

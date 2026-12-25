@@ -12,7 +12,7 @@ export const wantsGuide = (id: GameId) => id !== 'voyage' && profile.settings.ho
 
 const COVER: Record<GameId, string> = {
   voyage: 'covers/bosses', endless: 'covers/endless', rush: 'covers/rush', tiny: 'covers/tiny', zen: 'covers/zen', daily: 'covers/daily', lines: 'covers/lines', catcher: 'covers/catcher',
-  fusion: 'covers/fusion', blocks: 'covers/blocks', bubbles: 'covers/bubbles', comet: 'covers/comet', gems: 'covers/gems', pairs: 'covers/pairs',
+  fusion: 'covers/fusion', blocks: 'covers/blocks', bubbles: 'covers/bubbles', comet: 'covers/comet', gems: 'covers/gems', pairs: 'covers/pairs', shower: 'covers/shower',
 };
 export const coverOf = (id: GameId) => COVER[id];
 

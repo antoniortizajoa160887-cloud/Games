@@ -89,12 +89,15 @@ export interface GameConfig {
   pulse: boolean;
   /** now and then something odd falls in (endless runs) */
   surprises: boolean;
+  /** the first piece of each big size gives extra points (games for points) */
+  firsts: boolean;
 }
 
 export type GameEvent =
   | { e: 'drop'; id: number; tier: number; x: number }
   | { e: 'hit'; id: number; speed: number; nx: number; ny: number; x: number; y: number }
   | { e: 'merge'; id: number; a: Ghost; b: Ghost; x: number; y: number; tier: number; chain: number; points: number; wild: boolean }
+  | { e: 'first'; tier: number; x: number; y: number; points: number }
   | { e: 'nova'; x: number; y: number; a: Ghost; b: Ghost; points: number }
   | { e: 'collect'; goal: number; tier: number; x: number; y: number; r: number; left: number }
   | { e: 'crack'; id: number; x: number; y: number; r: number }

@@ -3,13 +3,13 @@ import type { SkinId, ThemeId } from '../data/themes';
 import type { SavedGame } from '../sim/game';
 
 export type BoosterId = 'pin' | 'swap' | 'wand';
-export type ArcadeId = 'fusion' | 'blocks' | 'bubbles' | 'comet' | 'gems' | 'pairs';
-export type ModeId = 'endless' | 'rush' | 'tiny' | 'zen' | 'daily' | 'lines' | 'catcher';
+export type ArcadeId = 'lines' | 'gems' | 'blocks' | 'comet' | 'fusion' | 'bubbles' | 'shower' | 'catcher' | 'pairs';
+export type ModeId = 'endless' | 'daily' | 'rush' | 'tiny' | 'zen';
 /** Everything that can be played, and that has a page in How to play. */
 export type GameId = 'voyage' | ModeId | ArcadeId;
 
-export const ARCADE: ArcadeId[] = ['gems', 'comet', 'fusion', 'bubbles', 'blocks', 'pairs'];
-export const MODES: ModeId[] = ['endless', 'daily', 'lines', 'rush', 'catcher', 'tiny', 'zen'];
+export const ARCADE: ArcadeId[] = ['lines', 'gems', 'blocks', 'comet', 'fusion', 'bubbles', 'shower', 'catcher', 'pairs'];
+export const MODES: ModeId[] = ['endless', 'daily', 'rush', 'tiny', 'zen'];
 export const BOOSTERS: BoosterId[] = ['pin', 'swap', 'wand'];
 
 export interface Settings {
@@ -37,6 +37,8 @@ export interface Profile {
   stars: number[];
   best: Record<string, number>;
   plays: Record<string, number>;
+  /** how many of the three medals of a game are paid */
+  medals: Record<string, number>;
   bag: Record<BoosterId, number>;
   skins: SkinId[];
   skin: SkinId;
@@ -58,6 +60,8 @@ export interface Profile {
   seen: string[];
   /** an Endless run to come back to */
   run: { theme: ThemeId; wishes: number; game: SavedGame } | null;
+  /** Arcade games to come back to */
+  saved: Record<string, unknown>;
   /** came from version 1: say hello once */
   moved: boolean;
 }
@@ -69,6 +73,7 @@ export function fresh(): Profile {
     stars: [],
     best: {},
     plays: {},
+    medals: {},
     bag: { pin: 2, swap: 2, wand: 1 },
     skins: ['auto'],
     skin: 'auto',
@@ -87,6 +92,7 @@ export function fresh(): Profile {
     settings: { music: 0.6, sfx: 0.8, vibration: true, faces: true, theme: 'space', lang: 'auto', howTo: true },
     seen: [],
     run: null,
+    saved: {},
     moved: false,
   };
 }
@@ -110,6 +116,8 @@ export function repair(raw: unknown): Profile {
     ...merge(f, { ...r, run: null }),
     best: { ...(obj(r.best) as Record<string, number>) },
     plays: { ...(obj(r.plays) as Record<string, number>) },
+    medals: { ...(obj(r.medals) as Record<string, number>) },
+    saved: { ...obj(r.saved) },
     stars: list<number>(r.stars).slice(0, 88).map(s => Math.max(0, Math.min(3, num(s)))),
     bag: merge(f.bag, r.bag),
     found: merge(f.found, r.found),

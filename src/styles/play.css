@@ -21,7 +21,17 @@
 
 .scorebox { display: grid; justify-items: center; padding: .4rem 1.8rem .5rem; border-radius: 1.8rem; color: #fff; background: rgba(14, 22, 66, .55); }
 .bigscore { font-size: 3rem; line-height: 1; letter-spacing: .01em; }
+.scorebox small:empty { display: none; }
 .scorebox small { font-size: 1.2rem; font-weight: 700; color: #c4cdf5; line-height: 1; }
+.under { display: flex; align-items: center; justify-content: center; gap: .9rem; min-height: 1.6rem; white-space: nowrap; }
+.nextm { display: inline-flex; align-items: center; gap: .25rem; color: #ffe9a6; }
+.nextm .pic { width: 1.7rem; }
+.nextm b { font-size: 1.25rem; line-height: 1; }
+.nextm .glyph { width: 1.4rem; height: 1.4rem; stroke-width: 4; color: #7dffc4; }
+.medalpop { left: 0; right: 0; top: calc(var(--st) + 12rem); display: grid; justify-items: center; gap: .4rem; pointer-events: none; z-index: 5; animation: medalpop 1.9s both; }
+.medalpop .pic { width: 8.6rem; filter: drop-shadow(0 .5rem 1rem rgba(0, 0, 0, .45)); }
+.medalpop b { font: 800 2.4rem/1 var(--display); color: #fff; -webkit-text-stroke: .5rem #5b2b0c; paint-order: stroke fill; }
+@keyframes medalpop { 0% { opacity: 0; transform: scale(.2) rotate(-25deg); } 16% { opacity: 1; transform: scale(1.18) rotate(4deg); } 26%, 74% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-5rem) scale(.7); } }
 
 .hudrow { left: 1rem; right: 1rem; top: calc(var(--st) + 6.4rem); display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
 .slot { position: relative; width: 5.4rem; height: 6.4rem; border-radius: 1.7rem; background: rgba(14, 22, 66, .58); box-shadow: inset 0 0 0 .16rem rgba(255, 255, 255, .22); }
@@ -142,11 +152,14 @@
 .scoreline small { font-weight: 800; color: var(--soft); font-size: 1.4rem; }
 .scoreline .rec { color: #e0702a; }
 .scorebig { font-size: 5rem; line-height: 1; color: var(--text); }
-.medals { display: flex; justify-content: center; gap: .8rem; margin-top: 1rem; }
-.medals .pic { width: 5.4rem; }
-.medals .pic.on { animation: starin .5s var(--pop); }
-.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin-top: 1.2rem; }
-.fact { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 7.6rem; gap: .2rem; padding: .8rem .4rem; border-radius: 1.6rem; background: #fff; box-shadow: 0 .2rem 0 var(--line); text-align: center; }
+.medals { display: flex; justify-content: center; gap: 1.6rem; margin-top: 1rem; }
+.medals span { display: grid; justify-items: center; gap: .3rem; }
+.medals .pic { width: 5.2rem; }
+.medals small { font-size: 1.3rem; line-height: 1; font-weight: 700; color: #a79a7c; }
+.medals .on small { color: var(--text); }
+.medals .on .pic { animation: starin .5s var(--pop); }
+.facts { display: flex; justify-content: center; gap: .8rem; margin-top: 1.2rem; }
+.fact { flex: 0 1 calc((100% - 1.6rem) / 3); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 7.6rem; gap: .2rem; padding: .8rem .4rem; border-radius: 1.6rem; background: #fff; box-shadow: 0 .2rem 0 var(--line); text-align: center; }
 .fact .pic { width: 3rem; max-height: 3.4rem; margin-bottom: auto; }
 .fact b { font-size: 1.9rem; line-height: 1; }
 .fact b.name { font-size: 1.35rem; line-height: 1.05; }
@@ -207,3 +220,37 @@
 #app.playing:not(.asked) .toast .pic { width: 3.2rem; }
 #app.playing:not(.asked) .toast.out { transform: translateY(1.5rem); }
 @keyframes lift { from { transform: translateY(3rem) scale(.8); opacity: 0; } }
+
+/* ------------------------------------------------------------ the Arcade */
+.undo { display: grid; place-items: center; color: #fff; }
+.undo .glyph { width: 2.9rem; height: 2.9rem; stroke-width: 2.6; }
+.item.dim { opacity: .5; }
+.banner.small { top: 30%; }
+.banner.small b { font-size: 3rem; color: #fff3c0; }
+.ask { top: 40%; }
+.ask .pic { margin-top: 2rem; }
+.ask.tapping .pic { animation: taphand 1.1s ease-in-out infinite; }
+@keyframes taphand { 50% { transform: scale(.84) translateY(.6rem); } }
+.minis { position: absolute; inset: 0 0 1.6rem; display: flex; align-items: center; justify-content: center; gap: .7rem; }
+.mini { position: relative; display: block; flex: none; filter: drop-shadow(0 .15rem .2rem rgba(0, 0, 0, .4)); }
+.mini .pic { position: absolute; }
+.slot.three { width: 10.8rem; }
+.hudrow .slot { height: 5.6rem; }
+.hearts { display: flex; gap: .2rem; height: 3.8rem; padding: .4rem .9rem; border-radius: 1.9rem; background: rgba(14, 22, 66, .6); box-shadow: inset 0 0 0 .16rem rgba(255, 255, 255, .2); }
+.hearts .pic { width: 3rem; transition: filter .3s, transform .3s var(--pop); }
+.hearts .pic.off { filter: grayscale(1) brightness(.45); transform: scale(.8); }
+.times { display: flex; align-items: center; gap: .7rem; height: 3.8rem; padding: 0 1.1rem; border-radius: 1.9rem; color: #fff; background: rgba(14, 22, 66, .6); box-shadow: inset 0 0 0 .16rem rgba(255, 255, 255, .2); }
+.times b { font: 800 2.1rem/1 var(--display); color: #ffe08a; }
+.times .meter { width: 6.4rem; height: 1rem; }
+.scorebox.label { padding: 1.1rem 2rem 1rem; }
+.scorebox.label b { font: 800 1.9rem/1 var(--display); }
+.linehint { left: 2rem; right: 2rem; text-align: center; font: 700 1.5rem/1.3 var(--display); color: #e6ebff; text-shadow: 0 .15rem .4rem rgba(4, 6, 24, .8); }
+.linehint.bad { color: #ffc0a8; }
+.item.call { animation: ready 1s infinite; background: linear-gradient(#ff9a62, #f0603c); box-shadow: 0 .35rem 0 #a83a20, inset 0 .18rem 0 rgba(255, 255, 255, .4); }
+.linecard { left: 1.2rem; right: 1.2rem; bottom: calc(var(--sb) + 1rem); max-width: 42rem; margin: 0 auto; padding: 1.4rem 1.6rem 1.5rem; border-radius: 2.4rem; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1rem 1.2rem; color: var(--ink); background: linear-gradient(#fffaf0, #f4ecff); box-shadow: 0 .5rem 0 #cdbfe8, 0 1.4rem 3rem rgba(6, 8, 34, .5); animation: rise .5s var(--pop); pointer-events: auto; }
+.linecard h3 { font: 800 2.2rem/1.05 var(--display); }
+.linecard small { font-size: 1.35rem; font-weight: 700; color: var(--dim); }
+.linecard p { margin-top: .4rem; font-size: 1.3rem; font-weight: 700; line-height: 1.3; }
+.linecard .gain { font-size: 2.2rem; }
+.linecard .row { grid-column: 1 / -1; justify-content: center; }
+.linecard .row .btn { flex: 1; }

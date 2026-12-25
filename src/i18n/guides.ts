@@ -99,6 +99,10 @@ export const GUIDES: Record<GameId, Page[]> = {
     scene: [['objects/rock', 24, 44, 22, 'fall'], ['objects/bomb', 52, 40, 20, 'fall'], ['icons/heart', 80, 44, 20, 'pop']],
     en: ['Watch out', 'Rocks and bombs cost a heart. You have three hearts, and a falling heart gives one back.'],
     es: ['¡Cuidado!', 'Las rocas y las bombas quitan un corazón. Tienes tres, y un corazón que cae te devuelve uno.'],
+  }, {
+    scene: [['icons/magnet', 28, 50, 24, 'pop'], ['objects/bubble', 70, 50, 34, 'float'], ['luma-basket/run', 70, 53, 22, 'float']],
+    en: ['Little helpers', 'The magnet pulls the stars to Luma. The bubble takes one hit for you.'],
+    es: ['Pequeñas ayudas', 'El imán atrae las estrellas hacia Luma. La burbuja aguanta un golpe por ti.'],
   }],
   fusion: [{
     scene: [[P(6), 18, 50, 20, 'near'], [P(6), 40, 50, 20, 'near2'], ['icons/next', 60, 50, 8], [P(7), 82, 50, 24, 'pop']],
@@ -110,13 +114,17 @@ export const GUIDES: Record<GameId, Page[]> = {
     es: ['Llega al Sol', 'Después de cada jugada aparece un planeta pequeño. Termina cuando nada se mueve. Puedes deshacer tres veces.'],
   }],
   blocks: [{
-    scene: [['blocks/1', 26, 28, 13], ['blocks/1', 39, 28, 13], ['blocks/1', 52, 28, 13], ['blocks/1', 39, 48, 13], ['icons/hand', 74, 66, 16, 'sway']],
-    en: ['Move and turn', 'Slide sideways to move, tap to turn, slide down to go faster, flick down to drop.'],
-    es: ['Mueve y gira', 'Desliza a los lados para mover, toca para girar, baja el dedo para ir más rápido y lánzalo hacia abajo para soltar.'],
+    scene: [['covers/blocks', 50, 50, 60]],
+    en: ['Drag and drop', 'Drag a shape onto the board. It floats above your finger, so you always see where it goes.'],
+    es: ['Arrastra y suelta', 'Arrastra una figura al tablero. Flota encima de tu dedo para que siempre veas dónde cae.'],
   }, {
-    scene: [['blocks/2', 14, 62, 13], ['blocks/3', 27, 62, 13], ['blocks/4', 40, 62, 13], ['blocks/5', 53, 62, 13], ['blocks/6', 66, 62, 13], ['blocks/7', 79, 62, 13], ['icons/star', 50, 30, 16, 'pop']],
-    en: ['Fill a line', 'A full line disappears. Four lines at once are worth the most. Keep a block for later with Hold.'],
-    es: ['Llena una línea', 'Una línea llena desaparece. Cuatro a la vez valen más. Con Guardar dejas un bloque para después.'],
+    scene: [['blocks/4', 15, 60, 10.4], ['blocks/4', 25, 60, 10.4], ['blocks/4', 35, 60, 10.4], ['blocks/1', 45, 60, 10.4], ['blocks/1', 55, 60, 10.4], ['blocks/1', 45, 43, 10.4], ['blocks/3', 65, 60, 10.4], ['blocks/3', 75, 60, 10.4], ['blocks/3', 65, 43, 10.4], ['blocks/3', 75, 43, 10.4], ['blocks/2', 85, 60, 10.4, 'near'], ['icons/star', 24, 28, 14, 'pop']],
+    en: ['Fill lines', 'A full row or column bursts. Several at once, or one after the other, are worth many more points.'],
+    es: ['Llena líneas', 'Una fila o columna llena estalla. Varias a la vez, o una tras otra, dan muchos más puntos.'],
+  }, {
+    scene: [['blocks/3', 14, 43.5, 8.2], ['blocks/3', 22, 43.5, 8.2], ['blocks/3', 14, 56.5, 8.2], ['blocks/3', 22, 56.5, 8.2], ['blocks/1', 42, 43.5, 8.2], ['blocks/1', 50, 43.5, 8.2], ['blocks/1', 58, 43.5, 8.2], ['blocks/1', 50, 56.5, 8.2], ['blocks/7', 78, 37, 8.2], ['blocks/7', 78, 50, 8.2], ['blocks/7', 86, 50, 8.2], ['blocks/7', 86, 63, 8.2]],
+    en: ['Save some room', 'When all three shapes are placed, three new ones come. The game ends when none of them fits.'],
+    es: ['Guarda espacio', 'Cuando colocas las tres figuras, llegan otras tres. El juego termina cuando ninguna cabe.'],
   }],
   bubbles: [{
     scene: [['bubbles/1', 34, 30, 17], ['bubbles/1', 51, 30, 17], ['bubbles/2', 68, 30, 17], ['bubbles/1', 50, 76, 17, 'rise'], ['icons/hand', 70, 82, 14, 'sway']],
@@ -132,9 +140,13 @@ export const GUIDES: Record<GameId, Page[]> = {
     en: ['Swipe to steer', 'Swipe to turn the comet. Every star makes its tail longer.'],
     es: ['Desliza para girar', 'Desliza para girar el cometa. Cada estrella hace crecer su cola.'],
   }, {
-    scene: [['objects/rock', 24, 46, 22], ['objects/capsule', 54, 46, 20, 'float'], ['objects/orb', 82, 46, 20, 'float']],
+    scene: [['objects/rock', 30, 48, 24], ['objects/rock2', 68, 48, 24]],
     en: ['Mind your tail', 'Do not run into your tail or the rocks. The edges are open: you come back on the other side.'],
     es: ['Cuida tu cola', 'No choques con tu cola ni con las rocas. Los bordes están abiertos: sales por el otro lado.'],
+  }, {
+    scene: [['objects/starlet', 20, 50, 20, 'pop'], ['objects/capsule', 50, 50, 21, 'float'], ['objects/orb', 80, 50, 21, 'float']],
+    en: ['Quick helpers', 'The big star is worth a lot, the present makes your tail shorter, and the orb lets you fly through everything.'],
+    es: ['Ayudas rápidas', 'La estrella grande vale mucho, el regalo acorta tu cola y el orbe te deja atravesar todo.'],
   }],
   gems: [{
     scene: [['match3/1', 24, 36, 17], ['match3/1', 42, 36, 17], ['match3/3', 60, 36, 17, 'near'], ['match3/1', 60, 70, 17, 'rise'], ['match3/5', 24, 70, 17], ['match3/2', 42, 70, 17], ['icons/hand', 76, 78, 14, 'sway']],
@@ -153,5 +165,14 @@ export const GUIDES: Record<GameId, Page[]> = {
     scene: [['luma/think', 28, 52, 32], ['icons/time', 62, 50, 18, 'float'], ['icons/star', 84, 50, 18, 'pop']],
     en: ['Quick and tidy', 'Few tries and several pairs in a row give more points. Every round has more cards.'],
     es: ['Rápido y sin errores', 'Pocos intentos y varios pares seguidos dan más puntos. Cada ronda tiene más cartas.'],
+  }],
+  shower: [{
+    scene: [['blocks/1', 26, 28, 13], ['blocks/1', 39, 28, 13], ['blocks/1', 52, 28, 13], ['blocks/1', 39, 48, 13], ['icons/hand', 74, 66, 16, 'sway']],
+    en: ['Move and turn', 'Slide sideways to move, tap to turn, slide down to go faster, flick down to drop.'],
+    es: ['Mueve y gira', 'Desliza a los lados para mover, toca para girar, baja el dedo para ir más rápido y lánzalo hacia abajo para soltar.'],
+  }, {
+    scene: [['blocks/2', 14, 62, 13], ['blocks/3', 27, 62, 13], ['blocks/4', 40, 62, 13], ['blocks/5', 53, 62, 13], ['blocks/6', 66, 62, 13], ['blocks/7', 79, 62, 13], ['icons/star', 50, 30, 16, 'pop']],
+    en: ['Fill a line', 'A full line disappears. Four lines at once are worth the most. Keep a block for later with Hold.'],
+    es: ['Llena una línea', 'Una línea llena desaparece. Cuatro a la vez valen más. Con Guardar dejas un bloque para después.'],
   }],
 };

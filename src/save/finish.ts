@@ -1,6 +1,7 @@
 /** What happens in the saved profile when a game ends. */
 import { dayBefore } from '../core/days';
 import { LEVEL_COUNT, LEVELS, PER_WORLD, starsFor, worldOf } from '../data/levels';
+import { MARKS, MEDAL_COINS, medalsFor } from './medals';
 import type { ArcadeId, GameId } from './profile';
 import { ARCADE } from './profile';
 import { award, CHEST_EVERY, count, earn, levelCoins, type Mission, type Trophy } from './rewards';
@@ -16,24 +17,29 @@ export interface RunEnd extends News {
   /** the record before this game */
   was: number;
   record: boolean;
+  /** points for bronze, silver and gold, in games that have medals */
+  marks?: readonly number[];
+  /** how many of them this game reached */
+  medals: number;
 }
 
-/** Coins for a score. Long games pay more, but nobody has to grind. */
+/** Coins for a score, about 15 a minute. Long games pay more, but nobody has to grind. */
 const PAY: Record<GameId, (score: number) => number> = {
   voyage: () => 0,
   endless: s => Math.min(160, s / 90),
   rush: s => Math.min(90, s / 70),
-  tiny: s => Math.min(90, s / 60),
+  tiny: s => Math.min(90, s / 80),
   zen: s => Math.min(80, s / 160),
   daily: s => Math.min(70, s / 90),
   lines: s => s,
-  catcher: s => Math.min(80, s / 12),
-  fusion: s => Math.min(110, s / 90),
-  blocks: s => Math.min(110, s / 70),
-  bubbles: s => Math.min(100, s / 90),
-  comet: s => Math.min(100, s / 9),
-  gems: s => Math.min(100, s / 110),
-  pairs: s => Math.min(90, s / 12),
+  gems: s => Math.min(120, s / 60),
+  blocks: s => Math.min(120, s / 100),
+  comet: s => Math.min(120, s / 140),
+  fusion: s => Math.min(120, s / 70),
+  bubbles: s => Math.min(120, s / 200),
+  shower: s => Math.min(120, s / 120),
+  catcher: s => Math.min(120, s / 90),
+  pairs: s => Math.min(110, s / 60),
 };
 
 const DOME: GameId[] = ['endless', 'rush', 'tiny', 'zen', 'daily'];
@@ -54,10 +60,14 @@ export function endRun(id: GameId, score: number, extra = 0): RunEnd {
   const record = score > was;
   if (record) profile.best[id] = score;
   if (DOME.includes(id)) news.missions.push(...count(profile, { d: 'score', n: score }));
-  const coins = Math.max(score > 0 ? 2 : 0, Math.round(PAY[id](score))) + extra;
+  const medals = medalsFor(id, score);
+  let coins = Math.max(score > 0 ? 2 : 0, Math.round(PAY[id](score))) + extra;
+  // each medal pays once
+  for (let i = profile.medals[id] ?? 0; i < medals; i++) coins += MEDAL_COINS[i];
+  if (medals) profile.medals[id] = Math.max(profile.medals[id] ?? 0, medals);
   earn(profile, coins);
   done(id, news);
-  return { ...news, coins, was, record: record && score > 0 };
+  return { ...news, coins, was, record: record && score > 0, marks: MARKS[id], medals };
 }
 
 export interface LevelEnd extends News {

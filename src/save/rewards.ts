@@ -4,6 +4,7 @@ import { hashSeed, Rng } from '../core/rng';
 import { LEVEL_COUNT, PER_WORLD } from '../data/levels';
 import { SKINS } from '../data/themes';
 import { TIERS } from '../data/tiers';
+import { MARKS } from './medals';
 import { ARCADE, type ArcadeId, type Board, type BoosterId, type Profile } from './profile';
 
 /** Something that just happened, for missions and records. */
@@ -178,6 +179,8 @@ export interface Trophy {
 const lit = (p: Profile) => p.stars.filter(s => s > 0).length;
 const starSum = (p: Profile) => p.stars.reduce((a, b) => a + (b || 0), 0);
 const world = (p: Profile, w: number) => p.stars.slice(w * PER_WORLD, (w + 1) * PER_WORLD).filter(s => s > 0).length;
+/** games with at least this many medals */
+const medals = (p: Profile, n: number) => Object.values(p.medals).filter(m => m >= n).length;
 const pieces = (p: Profile) => Math.max(...Object.values(p.found));
 
 export const TROPHIES: Trophy[] = [
@@ -199,6 +202,10 @@ export const TROPHIES: Trophy[] = [
   { id: 'boss', medal: 'bronze', pic: 'boss-space/calm', coins: 100, at: p => [p.totals.bosses, 1] },
   { id: 'score10k', medal: 'gold', pic: 'icons/target', coins: 200, at: p => [p.best.endless ?? 0, 10000] },
   { id: 'arcade6', medal: 'silver', pic: 'icons/arcade', coins: 120, at: p => [ARCADE.filter(a => p.plays[a]).length, ARCADE.length] },
+  { id: 'medal1', medal: 'bronze', pic: 'icons/star', coins: 40, at: p => [medals(p, 1), 1] },
+  { id: 'gold3', medal: 'silver', pic: 'icons/crown', coins: 200, at: p => [medals(p, 3), 3] },
+  { id: 'goldAll', medal: 'gold', pic: 'icons/trophy', coins: 600, at: p => [medals(p, 3), Object.keys(MARKS).length] },
+  { id: 'streak3', medal: 'bronze', pic: 'icons/flame', coins: 100, at: p => [p.daily.streak, 3] },
   { id: 'daily7', medal: 'silver', pic: 'icons/daily', coins: 150, at: p => [p.totals.daily, 7] },
   { id: 'lines10', medal: 'silver', pic: 'icons/wand', coins: 150, at: p => [p.totals.lines, 10] },
   { id: 'chest3', medal: 'bronze', pic: 'icons/chest', coins: 100, at: p => [p.chests, 3] },

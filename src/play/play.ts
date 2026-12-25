@@ -16,7 +16,9 @@ import { enterGame, exitGame, hud, live, openSheet, preload, quality, sheetsOpen
 import { clear, h, pic, replay, setPic, wait } from '../ui/dom';
 import { openGuide, wantsGuide } from '../ui/howto';
 import { tellNews } from '../ui/news';
-import { btn, glyph, round, slider } from '../ui/parts';
+import { btn, glyph, round } from '../ui/parts';
+import { NextMedal } from '../ui/medals';
+import { openPause } from '../ui/pause';
 import { showLevelWin, showLoss, showRunEnd } from '../ui/results';
 import { DAILY_DROPS, dailySeed, dayOf, modeConfig, rushBonus, type DomeMode } from './modes';
 import { Stage, type StageOpts } from './stage';
@@ -69,6 +71,7 @@ export class Play implements Screen {
   private gone = false;
   private bought = 0;
   private coins = 0;
+  private medal: NextMedal | null = null;
   private wishNo = 0;
   private wish: Wish | null = null;
   private keyDir = 0;
@@ -295,7 +298,8 @@ export class Play implements Screen {
     } else {
       ui.score = h('b', { class: 'num bigscore' }, '0');
       ui.sub = h('small', { class: 'num' });
-      ui.mid.append(h('div', { class: 'scorebox' }, ui.score, ui.sub));
+      this.medal = new NextMedal(this.mode);
+      ui.mid.append(h('div', { class: 'scorebox' }, ui.score, h('div', { class: 'under' }, ui.sub, this.medal.el)));
     }
     if (this.game.left >= 0) {
       ui.left = h('b', { class: 'num' });
@@ -343,7 +347,9 @@ export class Play implements Screen {
       ui.right.classList.toggle('low', g.time <= 10);
     }
     if (ui.score) ui.score.textContent = num(g.score);
-    if (ui.sub && this.mode !== 'daily') ui.sub.textContent = `${t('best')} ${num(Math.max(profile.best[this.mode] ?? 0, g.score))}`;
+    this.medal?.set(g.score);
+    const best = Math.max(profile.best[this.mode] ?? 0, g.score);
+    if (ui.sub && this.mode !== 'daily') ui.sub.textContent = best ? `${t('best')} ${num(best)}` : '';
     if (this.mode === 'daily') {
       ui.sub.textContent = `${t('daily.today')} ${num(Math.max(profile.daily.best, g.score))}`;
       const marks = dayOf(profile.daily.key).marks;
@@ -682,6 +688,12 @@ export class Play implements Screen {
         }
         break;
       }
+      case 'first': {
+        const half = 90;
+        this.stage.say(t('play.first', { name: pieceName(this.theme, e.tier), n: e.points }), clamp(e.x, half, g.dome.w - half), Math.max(50, e.y - radiusOf(e.tier) - 14), { size: 25, fill: '#fffbe0>#ffc93d', edge: '#7a3a10', dur: 1.7, tag: 'first' });
+        sound.play('magic', { vol: 0.55, delay: 0.12 });
+        break;
+      }
       case 'boost':
         sound.play('magic', { vol: 0.8 });
         this.made(e.tier);
@@ -900,34 +912,7 @@ export class Play implements Screen {
     if (this.over || sheetsOpen()) return;
     this.endPick();
     this.hold(1);
-    sound.muffle(true);
-    const s = openSheet({
-      title: t('play.pause'),
-      body: h('div', { class: 'col' },
-        h('div', { class: 'card col' },
-          h('div', { class: 'row' }, pic('icons/music'), h('div', { class: 'grow' }, slider(profile.settings.music, t('set.music'), v => this.volume('music', v)))),
-          h('div', { class: 'row' }, pic('icons/sound'), h('div', { class: 'grow' }, slider(profile.settings.sfx, t('set.sfx'), v => this.volume('sfx', v), () => sound.play('coin'))))),
-        btn(t('resume'), () => s.close(), 'gold wide'),
-        btn(t('play.howTo'), () => openGuide(this.mode), 'wide'),
-        btn(t('play.restart'), () => {
-          s.close();
-          this.restart();
-        }, 'white wide'),
-        btn(t('quit'), () => {
-          s.close();
-          void this.quit();
-        }, 'coral wide')),
-      onClose: () => {
-        sound.muffle(false);
-        this.hold(-1);
-        save();
-      },
-    });
-  }
-
-  private volume(k: 'music' | 'sfx', v: number) {
-    profile.settings[k] = v;
-    sound.setVolume(profile.settings.music, profile.settings.sfx);
+    openPause({ id: this.mode, again: () => this.restart(), quit: () => void this.quit(), closed: () => this.hold(-1) });
   }
 
   private async quit() {

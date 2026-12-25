@@ -177,7 +177,12 @@ export class Gfx {
   /** Loads a picture sheet from the art folder (once). */
   sheet(name: string): Promise<void> {
     let p = this.loading.get(name);
-    if (p) return p;
+    if (p) {
+      // move it to the end: it was used last
+      this.loading.delete(name);
+      this.loading.set(name, p);
+      return p;
+    }
     const info = SHEETS[name];
     const t: Tex = { key: name, gl: null, w: info?.w ?? 1, h: info?.h ?? 1, make: () => fetchImage(artUrl(name)) };
     p = (async () => {
@@ -245,6 +250,22 @@ export class Gfx {
     for (const [k, s] of this.sprites) if (s.tex === t) this.sprites.delete(k);
   }
 
+  /** Frees the sheets that were used longest ago when all of them together take too much memory. */
+  trim(keep: string[], budget = 96e6) {
+    const size = (n: string) => {
+      const t = this.texs.get(n);
+      return t?.gl ? t.w * t.h * 5.4 : 0;
+    };
+    const names = [...this.loading.keys()];
+    let all = names.reduce((a, n) => a + size(n), 0);
+    for (const n of names) {
+      if (all <= budget) return;
+      if (keep.includes(n) || !size(n)) continue;
+      all -= size(n);
+      this.drop(n);
+    }
+  }
+
   has(name: string) {
     return this.sprites.has(name);
   }
@@ -259,6 +280,7 @@ export class Gfx {
 
   begin(r = 0.05, g = 0.08, b = 0.2) {
     const gl = this.gl;
+    gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(r, g, b, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -266,6 +288,16 @@ export class Gfx {
     gl.uniform4f(this.uView, 2 / this.w, -2 / this.h, -1, 1);
     this.calls = 0;
     this.view(0, 0, 1);
+  }
+
+  /** Only what lies in this box is painted, until `clip()` is called without one. */
+  clip(x?: number, y = 0, w = 0, h = 0) {
+    this.flush();
+    const gl = this.gl;
+    if (x === undefined) return gl.disable(gl.SCISSOR_TEST);
+    const k = this.ratio;
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(Math.round((x + this.ox) * k), Math.round((this.h - y - h - this.oy) * k), Math.round(w * k), Math.round(h * k));
   }
 
   /** Everything drawn after this is scaled and moved: used for the dome and for screen shake. */

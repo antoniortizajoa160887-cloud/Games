@@ -218,13 +218,15 @@ if want('covers'):
     ys = [s[0] for s in rows if s[0].stop - s[0].start > 300]
     print('covers grid', [(s.start, s.stop) for s in xs], [(s.start, s.stop) for s in ys])
     size = 400
-    keys = ['endless', 'rush', 'tiny', 'zen', 'daily', 'lines', 'catcher', 'bosses', 'fusion', 'blocks', 'bubbles', 'comet', 'gems', 'pairs', 'arcade', 'treasure']
+    keys = ['endless', 'rush', 'tiny', 'zen', 'daily', 'lines', 'catcher', 'bosses', 'fusion', 'shower', 'bubbles', 'comet', 'gems', 'pairs', 'arcade', 'blocks']
     sh = Image.new('RGB', (size * 4, size * 4))
     entry = {'w': size * 4, 'h': size * 4, 's': {}}
     for i, k in enumerate(keys):
         x, y = xs[i % 4], ys[i // 4]
         m = 6
         c = im.crop((x.start + m, y.start + m, x.stop - m, y.stop - m)).resize((size, size), Image.LANCZOS)
+        if k == 'blocks':  # painted later, on its own
+            c = load('cover_blocks').convert('RGB').resize((size, size), Image.LANCZOS)
         sh.paste(c, (i % 4 * size, i // 4 * size))
         entry['s'][k] = [i % 4 * size, i // 4 * size, size, size, size / 2, size / 2, size / 2]
     save('covers', sh, 84)

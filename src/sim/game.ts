@@ -8,6 +8,9 @@ import { Body, DT, World, type Bar } from './world';
 
 export const CHAIN_WINDOW = 0.85;
 export const CHAIN_MULT = [1, 1.2, 1.5, 2, 2.5, 3];
+/** extra points for the first piece of a size, times its tier */
+const FIRST_TIER = 6;
+const FIRST_POINTS = 50;
 export const OVER_SECONDS = 3;
 export const PULSE_AT = 12;
 export const PULSE_MAX = 2;
@@ -40,7 +43,7 @@ export interface GoalState {
 
 export const DEFAULTS: GameConfig = {
   shape: 'jar', drops: DROP_WEIGHTS, wild: 1 / 40, goals: [], limit: 0, time: 0, start: [], gadgets: [], boss: null,
-  cooldown: 0.46, overflow: true, pulse: true, surprises: false,
+  cooldown: 0.46, overflow: true, pulse: true, surprises: false, firsts: false,
 };
 
 export type Status = 'play' | 'won' | 'over';
@@ -511,8 +514,13 @@ export class Game {
     p.grow = Math.max(40, (p.rt - p.r) / GROW_SECONDS);
   }
 
-  /** Checks a new piece against the orders. */
+  /** A new piece: the first of a big size gives extra points, and it may be one of the orders. */
   private made(p: Piece) {
+    if (this.cfg.firsts && p.tier > this.best && p.tier >= FIRST_TIER) {
+      const points = FIRST_POINTS * p.tier;
+      this.score += points;
+      this.emit({ e: 'first', tier: p.tier, x: p.x, y: p.y, points });
+    }
     this.best = Math.max(this.best, p.tier);
     const i = this.goals.findIndex(g => g.goal.t === 'make' && g.goal.tier === p.tier && g.left - g.pending > 0);
     if (i < 0) return;

@@ -117,15 +117,16 @@
 .gcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 1.2rem; }
 .gcard { position: relative; }
 .gcard.wide { grid-column: 1 / -1; }
-.gcard .go { display: block; width: 100%; border-radius: 2.2rem; overflow: hidden; text-align: left; background: var(--cream); box-shadow: 0 0 0 .28rem #fff, 0 .6rem 0 .24rem #b9a9e6, 0 1.2rem 2rem rgba(8, 12, 44, .35); transition: transform .1s; }
+.gcard .go { display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: 2.2rem; overflow: hidden; text-align: left; background: var(--cream); box-shadow: 0 0 0 .28rem #fff, 0 .6rem 0 .24rem #b9a9e6, 0 1.2rem 2rem rgba(8, 12, 44, .35); transition: transform .1s; }
 .gcard .go:active { transform: translateY(.3rem); }
-.gcard .cover { display: block; height: 11.4rem; overflow: hidden; }
+.gcard .cover { display: block; flex: none; width: 100%; height: 11.4rem; overflow: hidden; }
 .gcard .cover .pic { width: 100%; margin-top: -8%; }
 .gcard.wide .cover { height: 13rem; }
 .gcard.wide .cover .pic { margin-top: -26%; }
-.gcard .cap { display: block; padding: .8rem 1.2rem 1rem; }
+.gcard .cap { position: relative; display: block; padding: .8rem 1.2rem 1rem; }
 .gcard b { display: block; font: 800 1.7rem/1.05 var(--display); color: var(--text); }
 .gcard small { display: block; margin-top: .2rem; font-size: 1.25rem; line-height: 1.15; font-weight: 700; color: var(--soft); }
+.gcard .won { position: absolute; right: .9rem; top: -2.3rem; width: 3.6rem; filter: drop-shadow(0 .2rem .25rem rgba(20, 12, 40, .5)); }
 .gcard .what { position: absolute; right: .8rem; top: .8rem; width: 3.2rem; height: 3.2rem; border-radius: 50%; font: 800 1.9rem/1 var(--display); color: #fff; background: rgba(18, 28, 78, .72); box-shadow: inset 0 0 0 .16rem rgba(255, 255, 255, .4); }
 .gcard .what::before { content: ''; position: absolute; inset: -.8rem; }
 .gcard .dot { right: auto; left: -.5rem; top: -.5rem; }
