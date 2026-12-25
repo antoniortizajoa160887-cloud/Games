@@ -47,7 +47,7 @@ export function goalText(g: Goal, theme: ThemeId, left = g.n): string {
     case 'free': return t('goal.free', { n: left });
     case 'break': return t('goal.break', { n: left });
     case 'chain': return t('goal.chain', { n: g.n });
-    case 'boss': return t('goal.boss', { name: tk('boss.' + WORLDS.find(w => w.id === theme)!.boss) });
+    case 'boss': return tk(`boss.${WORLDS.find(w => w.id === theme)!.boss}.goal`);
     default: return t('goal.score', { n: g.n });
   }
 }
@@ -274,6 +274,7 @@ export class Play implements Screen {
     }
     this.stage.draw();
     this.paint();
+    if (this.coach === 2) this.pointAtTwin();
     // the slots step back while Luma flies behind them
     const x = this.stage.lumaX();
     this.ui.queue.classList.toggle('over', x > view.w - 104 * view.u);
@@ -513,6 +514,7 @@ export class Play implements Screen {
 
   private coachStep(n: number) {
     this.coach = n;
+    this.stage.showTwins = n === 2;
     hud().querySelector('.coach')?.remove();
     if (n > 3) {
       profile.seen.push('coach');
@@ -522,6 +524,15 @@ export class Play implements Screen {
     const text = n === 1 ? t('coach.aim') : n === 2 ? t('coach.twin') : t('coach.goal');
     hud().append(h('div', { class: `coach c${n}` }, h('p', text), n < 3 ? pic('icons/hand') : null));
     if (n === 3) setTimeout(() => this.coach === 3 && this.coachStep(4), 4200);
+  }
+
+  /** The hand of the second step points at the twin. */
+  private pointAtTwin() {
+    const hand = hud().querySelector<HTMLElement>('.coach .pic');
+    const twin = this.stage.twin();
+    if (!hand) return;
+    hand.style.visibility = twin ? '' : 'hidden';
+    if (twin) hand.style.translate = `${this.stage.toScreen(twin.x, 0).x - view.w / 2 + 12 * view.u}px`;
   }
 
   // ------------------------------------------------------------------ helpers
@@ -812,7 +823,7 @@ export class Play implements Screen {
       if (this.shownHp !== g.hp) this.bossHp(g.hp);
       this.stage.bossFell();
       sound.play('shine');
-      this.flash(t('boss.calm', { name: tk('boss.' + g.cfg.boss.id) }));
+      this.flash(tk(`boss.${g.cfg.boss.id}.calm`));
       await wait(900);
     }
     // saved drops turn into a shower of stars

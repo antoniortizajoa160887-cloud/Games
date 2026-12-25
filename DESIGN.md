@@ -32,6 +32,7 @@ Rules that keep it healthy:
 - The simulation reports what happened as events; the picture and the sound only listen.
 - Text never appears in code outside `src/i18n` and `src/data/legends.ts`. A new game needs a name, a guide and a cover.
 - The save key of version 1 (`stellar-drop-save-v1`) is read once and never changed or deleted. A new field in the profile gets its first value in `fresh()`; `repair()` fills it in for older saves.
+- A new day (Daily Challenge, missions, free spin) starts when a menu is built (`menu` in `src/ui/app.ts`), at midnight or when the app wakes up, and never in the middle of a game.
 - Sizes: 1rem is 10 px on a phone that is 360 px wide and grows with the screen; `view.u` is the same number for things on the canvas. The game must work from 320 x 568 up to a tablet, with a camera hole at the top.
 - No picture may reach through the glass: fins and rings are inside the physics circle or turn away from the wall (`FIX` in `tools/art/build.py`, `LEFT_SIDE` in `src/data/themes.ts`).
 
@@ -39,7 +40,7 @@ Rules that keep it healthy:
 
 Levels, marks and coins are not guessed. Bots play them, and the tables hold what came out:
 
-- `npm run tune`: two kinds of bot play every level 28 times each and write the drop limits and star marks to `src/data/tuned.ts`. Run it after changing a level or the physics.
+- `npm run tune`: two kinds of bot play every level 28 times each and write the drop limits and star marks to `src/data/tuned.ts`. Run it after changing a level or the physics. Several levels begin with big pieces on the floor (`friends` in `src/data/levels.ts`), so that the dome never looks empty; level 1 also deals its first three pieces in a fixed order (`first`), because the lesson needs a twin to point at.
 - `npm run marks`: how many points weak, normal and strong bots make in the dome games. For the Daily marks (`src/play/modes.ts`) and the medals (`src/save/medals.ts`).
 - `npm run arcade [-- game]`: the same for the Arcade games.
 

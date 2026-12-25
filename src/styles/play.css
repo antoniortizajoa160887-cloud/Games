@@ -107,9 +107,9 @@
 @keyframes banner { 0% { transform: scale(.3); opacity: 0; } 14% { transform: scale(1.12); opacity: 1; } 22%, 74% { transform: none; opacity: 1; } 100% { transform: translateY(-3rem) scale(.95); opacity: 0; } }
 
 .coach { left: 0; right: 0; top: 44%; display: grid; justify-items: center; pointer-events: none; }
-.coach p { max-width: 27rem; padding: 1rem 1.8rem; border-radius: 1.8rem; text-align: center; font: 700 1.65rem/1.2 var(--display); color: var(--text); background: var(--cream); box-shadow: 0 0 0 .25rem #fff, 0 .8rem 2rem rgba(8, 12, 40, .4); animation: rise .35s var(--pop); }
+.coach p { text-wrap: balance; max-width: 27rem; padding: 1rem 1.8rem; border-radius: 1.8rem; text-align: center; font: 700 1.65rem/1.2 var(--display); color: var(--text); background: var(--cream); box-shadow: 0 0 0 .25rem #fff, 0 .8rem 2rem rgba(8, 12, 40, .4); animation: rise .35s var(--pop); }
 .coach .pic { width: 5.4rem; margin-top: 4rem; animation: slidehand 2.4s ease-in-out infinite; filter: drop-shadow(0 .4rem .6rem rgba(8, 12, 40, .5)); }
-.coach.c2 .pic { animation-duration: 1.6s; }
+.coach.c2 .pic { animation: taphand 1.1s ease-in-out infinite; }
 @keyframes slidehand { 0%, 100% { transform: translateX(-8rem) rotate(-6deg); } 50% { transform: translateX(8rem) rotate(6deg); } }
 
 .hop { animation: hop .42s var(--pop); }

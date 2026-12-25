@@ -1,6 +1,6 @@
 /** What the player sees after a game: stars, a new constellation, coins, and where to go next. */
 import { sound } from '../audio/audio';
-import { LEVEL_COUNT, LEVELS, worldOf, WORLDS } from '../data/levels';
+import { LEVEL_COUNT, LEVELS, PER_WORLD, worldOf, WORLDS } from '../data/levels';
 import { legend, num, pieceName, t, tk } from '../i18n';
 import { clock } from '../i18n';
 import { goalPic } from '../play/play';
@@ -67,12 +67,15 @@ export function showLevelWin(level: number, left: number, end: LevelEnd, go: Aft
 function showWorld(i: number, all: boolean) {
   const w = WORLDS[i];
   const name = tk('world.' + w.id);
+  // worlds can be finished in any order, so the next one may be well known already
+  const open = i + 1 < WORLDS.length && !profile.stars.slice((i + 1) * PER_WORLD, (i + 2) * PER_WORLD).some(n => n > 0);
+  const text = all ? t('win.allText') : t('win.worldText', { name }) + (open ? ' ' + t('win.worldNew') : '');
   void preload(['isles']).then(() => {
     sound.play('tada');
     sound.play('meow', { delay: 0.4 });
     const s = openSheet({
       title: all ? t('win.all') : name, cls: 'worldsheet',
-      body: [h('div', { class: 'isle' }, pic('isles/' + w.id)), h('p', { class: 'big' }, all ? t('win.allText') : t('win.worldText', { name }))],
+      body: [h('div', { class: 'isle' }, pic('isles/' + w.id)), h('p', { class: 'big' }, text)],
       foot: btn(t('ok'), () => s.close(), 'gold'),
     });
   });

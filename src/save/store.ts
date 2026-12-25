@@ -1,5 +1,6 @@
 /** The one profile the game works with, and when it is written down. */
 import { fresh, fromV1, repair, type Profile } from './profile';
+import { turnPages } from './rewards';
 
 const KEY = 'stellar-drop-save-v2';
 /** Version 1 of the game. Read once, never changed, so going back to it stays possible. */
@@ -43,6 +44,7 @@ export function saveNow() {
 export function resetProgress() {
   const keep = profile.settings;
   Object.assign(profile, fresh(), { settings: keep });
+  turnPages(profile);
   saveNow();
 }
 

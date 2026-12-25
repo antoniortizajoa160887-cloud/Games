@@ -90,6 +90,8 @@ export class Stage {
   /** choosing a piece with a helper from the bag */
   picking: { ok: (p: Piece) => boolean; done: (p: Piece) => void } | null = null;
   picked = 0;
+  /** First lesson: whatever is equal to the piece in the beam glows. */
+  showTwins = false;
   /** hides Luma's catch, for example after the last drop */
   empty = false;
   private acc = 0;
@@ -175,6 +177,7 @@ export class Stage {
     this.lastCur = 0;
     this.luma = 'idle';
     this.picking = null;
+    this.showTwins = false;
     this.empty = false;
     this.bossDown = false;
     this.bossHurt = this.bossRage = 0;
@@ -931,8 +934,12 @@ export class Stage {
     if (this.picking && this.picking.ok(p)) {
       const on = p.id === this.picked;
       g.spr(g.get('fx/halo'), x, y, (p.r * (on ? 1.42 : 1.3)) / 64, { tint: on ? 0xffe08a : 0xffffff, alpha: on ? 1 : 0.4 + 0.2 * Math.sin(this.t * 6 + p.id), add: true });
-    }
+    } else if (this.showTwins && this.isTwin(p)) g.spr(g.get('fx/halo'), x, y, (p.r * (1.4 + 0.1 * Math.sin(this.t * 5))) / 64, { tint: 0xffe08a, alpha: 0.9, add: true });
   }
+
+  private isTwin = (p: Piece) => p.kind === 'piece' && p.landed && p.leaving < 0 && p.tier === this.game!.cur;
+  /** A piece in the dome that is equal to the one in the beam. */
+  twin = () => this.game!.pieces.find(this.isTwin);
 
   private mood(p: Piece, v: View): Mood {
     if (v.ouch > 0) return 'ouch';

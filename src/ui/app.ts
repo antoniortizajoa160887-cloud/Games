@@ -3,6 +3,7 @@ import { sound, type Track } from '../audio/audio';
 import { artUrl, Gfx } from '../engine/gfx';
 import { Loop } from '../engine/loop';
 import { num, t, type Key } from '../i18n';
+import { turnPages } from '../save/rewards';
 import { profile } from '../save/store';
 import { clear, h, pic, wait, type Kid } from './dom';
 import { dot, glyph } from './parts';
@@ -36,6 +37,9 @@ let busy = false;
 let gfx: Gfx | null = null;
 let tabMakers: Record<TabId, () => Screen>;
 let tabDots: Partial<Record<TabId, () => boolean>> = {};
+
+/** A game is on, not one of the menus. */
+export const playing = () => el.app.classList.contains('playing');
 
 // ------------------------------------------------------------------ start
 
@@ -169,9 +173,15 @@ function put(s: Screen, full: boolean) {
   s.shown?.();
 }
 
+/** Builds one of the menus. A new day starts here and never in the middle of a game. */
+function menu(id: TabId): Screen {
+  turnPages(profile);
+  return tabMakers[id]();
+}
+
 export async function goTab(id: TabId) {
-  if (busy || (screen && tab === id && !el.app.classList.contains('playing'))) return;
-  const s = tabMakers[id]();
+  if (busy || (screen && tab === id && !playing())) return;
+  const s = menu(id);
   tab = id;
   drawTabs();
   if (s.art) await Promise.race([preload(s.art), wait(900)]);
@@ -185,9 +195,9 @@ export function currentTab() {
 
 /** Shows the tab again, for example after the language changed. */
 export function redraw() {
-  if (el.app.classList.contains('playing')) return;
+  if (playing()) return;
   drawTabs();
-  put(tabMakers[tab](), false);
+  put(menu(tab), false);
 }
 
 /** Changes to a game behind a curtain of clouds. */
@@ -204,7 +214,7 @@ export async function enterGame(make: () => Promise<Screen | null>) {
   }
   busy = false;
   if (s) put(s, true);
-  else if (!screen || el.app.classList.contains('playing')) put(tabMakers[tab](), false);
+  else if (!screen || playing()) put(menu(tab), false);
   await part();
 }
 
@@ -215,7 +225,7 @@ export async function exitGame(to: TabId = tab) {
   await shut();
   closeSheets();
   tab = to;
-  const s = tabMakers[to]();
+  const s = menu(to);
   if (s.art) await Promise.race([preload(s.art), wait(1500)]);
   busy = false;
   put(s, false);
@@ -332,8 +342,8 @@ export function toast(pic_: string, title: string, text = '', tap?: () => void) 
 }
 
 function nextNote() {
-  // above a result card there is room for one
-  if (showing >= (stack.length ? 1 : 2) || !notes.length) return;
+  // in a game and above a result card there is room for one
+  if (showing >= (stack.length || playing() ? 1 : 2) || !notes.length) return;
   const n = notes.shift()!;
   showing++;
   const box = h('div', { class: 'toast' }, pic(n.pic), h('span', h('b', n.title), n.text ? h('small', n.text) : null));

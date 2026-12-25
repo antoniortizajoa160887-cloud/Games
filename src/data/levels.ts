@@ -2,8 +2,10 @@
  * The Voyage: 88 levels, one per constellation, in four worlds.
  * How many drops a level allows comes from tuned.ts, which the test bots work out (npm run tune).
  */
+import { dome } from '../sim/dome';
 import type { AttackId, BossId, Gadget, GameConfig, Goal, Placement, ShapeId } from '../sim/types';
 import type { SkyId } from './sky';
+import { radiusOf } from './tiers';
 import { TUNED } from './tuned';
 
 export type ThemeId = 'space' | 'sea' | 'gems' | 'sweets';
@@ -12,6 +14,8 @@ export interface LevelDef {
   sky: SkyId;
   shape?: ShapeId;
   drops?: number[];
+  /** the very first pieces, before chance takes over */
+  first?: number[];
   goals: Goal[];
   start?: Placement[];
   gadgets?: Gadget[];
@@ -26,8 +30,9 @@ export interface WorldDef {
 }
 
 // ---- how the next pieces are mixed
-const EASY = [50, 50];
-const SMALL = [38, 36, 26];
+const LESSON = [0, 0, 55, 45];
+const LARGE = [0, 36, 38, 26];
+const MIXED = [18, 30, 31, 21];
 const STD = [34, 30, 20, 11, 5];
 const MID = [16, 30, 28, 18, 8];
 const BIG = [4, 18, 34, 28, 16];
@@ -56,24 +61,27 @@ const belt = (speed: number, flip = 0): Gadget => ({ k: 'belt', speed, flip });
 const jelly = (rest = 0.72): Gadget => ({ k: 'jelly', rest });
 
 const FLOOR = 0.94;
+const JAR = dome('jar').h;
+/** Big pieces that sit in the jar from the start: company, and something to steer around. */
+const friends = (list: [number, number][]): Placement[] => list.map(([tier, x]) => ({ k: 'piece', tier, x, y: 1 - (radiusOf(tier) + 1) / JAR }));
 
 export const WORLDS: WorldDef[] = [
   {
     id: 'space',
     boss: 'umbra',
     levels: [
-      { sky: 'Cas', drops: EASY, goals: [make(3, 3)] },
-      { sky: 'Cep', drops: SMALL, goals: [make(4, 3)] },
-      { sky: 'And', drops: SMALL, goals: [make(5), make(4, 2)] },
-      { sky: 'Per', drops: STD, goals: [make(5, 3)] },
+      { sky: 'Cas', drops: LESSON, first: [3, 3, 4], goals: [make(5, 3)], start: friends([[8, 0.18], [7, 0.85]]) },
+      { sky: 'Cep', drops: LARGE, goals: [make(6), make(5)], start: friends([[9, 0.5]]) },
+      { sky: 'And', drops: MIXED, goals: [make(6, 2)], start: friends([[10, 0.26]]) },
+      { sky: 'Per', drops: STD, goals: [make(5, 3)], start: friends([[8, 0.5]]) },
       { sky: 'Peg', drops: STD, goals: [smash(3), make(5)], start: rocks([[0.2, FLOOR], [0.5, FLOOR], [0.8, FLOOR]]) },
-      { sky: 'Aql', drops: STD, goals: [make(6), make(4, 3)] },
+      { sky: 'Aql', drops: STD, goals: [make(6), make(4, 3)], start: friends([[7, 0.16], [9, 0.78]]) },
       { sky: 'Tau', drops: STD, goals: [smash(2), make(5, 2)], start: rocks([[0.3, FLOOR], [0.7, FLOOR]], 2, 34) },
-      { sky: 'Gem', drops: STD, goals: [make(6, 2)] },
+      { sky: 'Gem', drops: STD, goals: [make(6, 2)], start: friends([[8, 0.18], [8, 0.82]]) },
       { sky: 'Aur', drops: STD, goals: [make(6), make(5, 2)], start: bumpers([[0.28, 0.62], [0.72, 0.62]]) },
       { sky: 'Boo', shape: 'narrow', drops: STD, goals: [make(6), make(5)] },
       { sky: 'Ori', drops: STD, goals: [], boss: { id: 'umbra', hp: 210, every: 6, attacks: ['rocks'] } },
-      { sky: 'Vir', drops: STD, goals: [chain(3), make(6)] },
+      { sky: 'Vir', drops: STD, goals: [chain(3), make(6)], start: friends([[9, 0.79]]) },
       { sky: 'Com', shape: 'hill', drops: STD, goals: [make(6, 2)] },
       { sky: 'Her', drops: STD, goals: [smash(6), make(6)], start: rocks([[0.12, FLOOR], [0.27, FLOOR], [0.42, FLOOR], [0.58, FLOOR], [0.73, FLOOR], [0.88, FLOOR]]) },
       { sky: 'Ser', drops: STD, goals: [make(7)], gadgets: [well(0.5, 0.66)] },
@@ -81,7 +89,7 @@ export const WORLDS: WorldDef[] = [
       { sky: 'Sgr', shape: 'steps', drops: MID, goals: [make(7), make(5, 2)] },
       { sky: 'Cen', drops: MID, goals: [smash(4), make(6, 2)], start: [...rocks([[0.2, FLOOR], [0.4, FLOOR], [0.6, FLOOR], [0.8, FLOOR]]), ...pegs([[0.33, 0.58], [0.67, 0.58], [0.5, 0.44]])] },
       { sky: 'Sco', drops: MID, goals: [make(7), make(6)], gadgets: [well(0.22, 0.6, 130, 2000), well(0.78, 0.6, 130, 2000)] },
-      { sky: 'Ind', drops: BIG, goals: [make(8)] },
+      { sky: 'Ind', drops: BIG, goals: [make(8)], start: friends([[7, 0.15], [7, 0.85]]) },
       { sky: 'Phe', shape: 'narrow', drops: MID, goals: [make(7), smash(3)], start: rocks([[0.2, FLOOR], [0.5, FLOOR], [0.8, FLOOR]]) },
       { sky: 'Dra', drops: MID, goals: [], boss: { id: 'umbra', hp: 620, every: 6, attacks: ['rocks', 'gloom', 'shake'] } },
     ],
@@ -92,7 +100,7 @@ export const WORLDS: WorldDef[] = [
     levels: [
       { sky: 'Del', drops: STD, goals: [free(3)], start: bubbles([[0.25, 0.8], [0.5, 0.8], [0.75, 0.8]]) },
       { sky: 'Psc', drops: STD, goals: [free(2), make(6)], start: bubbles([[0.3, 0.8], [0.7, 0.8]]) },
-      { sky: 'Cnc', drops: STD, goals: [make(6, 2)], gadgets: [tide(9)] },
+      { sky: 'Cnc', drops: STD, goals: [make(6, 2)], start: friends([[8, 0.5]]), gadgets: [tide(9)] },
       { sky: 'Aqr', drops: STD, goals: [make(6), make(5, 2)], gadgets: [jet(0.5)] },
       { sky: 'PsA', shape: 'bowl', drops: STD, goals: [free(4), make(6)], start: bubbles([[0.3, 0.7], [0.43, 0.8], [0.57, 0.8], [0.7, 0.7]]) },
       { sky: 'Cyg', drops: MID, goals: [make(7), make(5, 2)], gadgets: [tide(12, 8)] },
@@ -146,22 +154,22 @@ export const WORLDS: WorldDef[] = [
     id: 'sweets',
     boss: 'licorice',
     levels: [
-      { sky: 'UMa', drops: MID, goals: [make(6, 2), make(5, 2)], gadgets: [jelly()] },
+      { sky: 'UMa', drops: MID, goals: [make(6, 2), make(5, 2)], start: friends([[9, 0.21], [7, 0.85]]), gadgets: [jelly()] },
       { sky: 'UMi', shape: 'tiny', drops: STD, goals: [make(6)] },
       { sky: 'Lep', drops: MID, goals: [make(7)], start: bumpers([[0.25, 0.55], [0.75, 0.55]], 22), gadgets: [jelly(0.6)] },
       { sky: 'CMi', drops: MID, goals: [make(6, 2)], start: dough([[0.3, FLOOR], [0.7, FLOOR]]) },
       { sky: 'Vul', drops: MID, goals: [make(7)], start: bombs([[0.5, FLOOR]], 12) },
-      { sky: 'Leo', drops: BIG, goals: [make(8)] },
+      { sky: 'Leo', drops: BIG, goals: [make(8)], start: friends([[10, 0.26]]) },
       { sky: 'LMi', drops: MID, goals: [make(7), make(6)], start: bombs([[0.3, FLOOR], [0.7, FLOOR]], 12) },
       { sky: 'Equ', drops: MID, goals: [free(5), make(6)], start: bubbles([[0.2, 0.8], [0.35, 0.8], [0.5, 0.8], [0.65, 0.8], [0.8, 0.8]]), gadgets: [jelly(0.65)] },
       { sky: 'Lac', shape: 'shelf', drops: MID, goals: [make(7), make(6)], start: dough([[0.6, FLOOR], [0.85, FLOOR]]) },
       { sky: 'Crv', drops: MID, goals: [smash(5), make(7)], start: rocks([[0.12, FLOOR], [0.31, FLOOR], [0.5, FLOOR], [0.69, FLOOR], [0.88, FLOOR]], 2, 25) },
       { sky: 'CMa', drops: MID, goals: [], boss: { id: 'licorice', hp: 560, every: 6, attacks: ['bombs', 'dough'] } },
       { sky: 'Lyn', shape: 'hill', drops: BIG, goals: [make(7, 2)], start: bombs([[0.2, FLOOR], [0.8, FLOOR]], 12) },
-      { sky: 'CVn', drops: BIG, goals: [make(7, 2), make(6, 2)] },
+      { sky: 'CVn', drops: BIG, goals: [make(7, 2), make(6, 2)], start: friends([[9, 0.21], [9, 0.79]]) },
       { sky: 'Cam', shape: 'narrow', drops: BIG, goals: [make(8)] },
       { sky: 'Gru', drops: MID, goals: [free(5), make(7)], start: bubbles([[0.2, 0.8], [0.35, 0.8], [0.5, 0.8], [0.65, 0.8], [0.8, 0.8]]), gadgets: [tide(14, 9)] },
-      { sky: 'Tuc', drops: BIG, goals: [chain(4), make(8)] },
+      { sky: 'Tuc', drops: BIG, goals: [chain(4), make(8)], start: friends([[10, 0.74]]) },
       { sky: 'Pav', drops: BIG, goals: [make(7, 2), make(5, 2)], start: dough([[0.2, FLOOR], [0.8, FLOOR]]), gadgets: [spinner(0.5, 0.58, 60, 1.2)] },
       { sky: 'Aps', drops: BIG, goals: [free(4), make(7)], start: bubbles([[0.25, 0.75], [0.42, 0.75], [0.58, 0.75], [0.75, 0.75]]), gadgets: [well(0.5, 0.62, 160, 2200)] },
       { sky: 'Cha', drops: BIG, goals: [make(8)], start: frozen([[4, 0.2, FLOOR], [5, 0.4, 0.9], [5, 0.62, 0.9], [4, 0.84, FLOOR]]), gadgets: [belt(75, 6)] },
@@ -197,6 +205,7 @@ export function levelConfig(level: number): Partial<GameConfig> {
   return {
     shape: d.shape ?? 'jar',
     drops: d.drops ?? STD,
+    first: d.first ?? [],
     wild: d.wild ?? (level > 6 ? 1 / 34 : 0),
     goals: boss ? [...d.goals, { t: 'boss', n: boss.hp }] : d.goals,
     limit: rulesOf(level).limit,

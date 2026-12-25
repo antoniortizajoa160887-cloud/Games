@@ -1,10 +1,11 @@
 import { beforeEach, expect, test } from 'vitest';
+import { dayKey, weekKey } from '../src/core/days';
 import { LEVEL_COUNT } from '../src/data/levels';
 import { dailyPlayed, endLevel, endRun, lostLevel, nextLevel } from '../src/save/finish';
 import { fresh, fromV1, repair } from '../src/save/profile';
 import { MARKS, MEDAL_COINS, medalsFor } from '../src/save/medals';
 import { CHEST_EVERY, chestPrizes, claim, count, grant, missions, spinsReady, TROPHIES, turnPages, WHEEL, WHEEL_ODDS } from '../src/save/rewards';
-import { profile } from '../src/save/store';
+import { profile, resetProgress } from '../src/save/store';
 
 /** What version 1 of the game wrote after a few days of play. */
 const OLD = {
@@ -154,6 +155,17 @@ test('every mission can really be finished', () => {
       if (m.kind === 'make') expect(m.p).toBeLessThanOrEqual(9);
     }
   }
+});
+
+test('starting over keeps the settings, and the new day is there at once', () => {
+  Object.assign(profile, { coins: 900, stars: [3, 2], day: { key: '2026-12-01', got: { a: 3 }, paid: [] } });
+  profile.settings.theme = 'gems';
+  resetProgress();
+  expect(profile.coins).toBe(fresh().coins);
+  expect(profile.stars).toEqual(fresh().stars);
+  expect(profile.settings.theme).toBe('gems');
+  for (const page of [profile.daily, profile.day, profile.lines]) expect(page.key).toBe(dayKey());
+  expect(profile.week.key).toBe(weekKey());
 });
 
 test('one free spin a day', () => {

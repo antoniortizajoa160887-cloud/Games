@@ -42,7 +42,7 @@ export interface GoalState {
 }
 
 export const DEFAULTS: GameConfig = {
-  shape: 'jar', drops: DROP_WEIGHTS, wild: 1 / 40, goals: [], limit: 0, time: 0, start: [], gadgets: [], boss: null,
+  shape: 'jar', drops: DROP_WEIGHTS, first: [], wild: 1 / 40, goals: [], limit: 0, time: 0, start: [], gadgets: [], boss: null,
   cooldown: 0.46, overflow: true, pulse: true, surprises: false, firsts: false,
 };
 
@@ -205,7 +205,10 @@ export class Game {
     if (i >= 0) this.pieces.splice(i, 1);
   }
 
+  private rolled = 0;
   private roll(): number {
+    const given = this.cfg.first[this.rolled++];
+    if (given) return given;
     if (this.cfg.wild && this.drops > 6 && this.rng.chance(this.cfg.wild)) return WILD;
     return this.rng.weighted(this.cfg.drops) + 1;
   }
@@ -866,7 +869,7 @@ export class Game {
   }
 
   static load(cfg: Partial<GameConfig>, s: SavedGame): Game {
-    const g = new Game({ ...cfg, start: (cfg.start ?? []).filter(p => p.k === 'peg' || p.k === 'bumper') }, s.seed);
+    const g = new Game({ ...cfg, first: [], start: (cfg.start ?? []).filter(p => p.k === 'peg' || p.k === 'bumper') }, s.seed);
     Object.assign(g, {
       t: s.t, cur: s.cur, queue: s.queue, pocket: s.pocket, score: s.score, merges: s.merges, drops: s.drops, left: s.left, time: s.time,
       bestChain: s.bestChain, best: s.best, novas: s.novas, charge: s.charge, pulses: s.pulses, chanceUsed: s.chanceUsed,

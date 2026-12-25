@@ -61,7 +61,8 @@ if (isMainThread) {
     let limit = at(r.casual, q);
     if (!Number.isFinite(limit)) limit = Math.max(...r.casual.filter(Number.isFinite), 30);
     limit = Math.max(8, limit + (r.level <= 6 ? 4 : 2));
-    const three = Math.max(4, limit - Math.min(at(r.good, 0.42), limit - 4));
+    // the first levels give their third star to any good game, the later ones to a very good one
+    const three = Math.max(4, limit - Math.min(at(r.good, r.level <= 6 ? 0.75 : 0.42), limit - 4));
     const two = Math.max(1, Math.min(three - 3, limit - Math.min(at(r.casual, 0.66), limit - 1)));
     out.push(`  ${d.sky}: [${limit}, ${two}, ${three}],`);
     const wins = r.casual.filter(v => v <= limit).length / r.casual.length;

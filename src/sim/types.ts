@@ -73,6 +73,8 @@ export interface GameConfig {
   shape: ShapeId;
   /** weights of tiers 1, 2, 3... for the pieces that come next */
   drops: number[];
+  /** the very first pieces, before chance takes over */
+  first: number[];
   wild: number;
   goals: Goal[];
   /** number of drops, or 0 for no limit */
