@@ -333,6 +333,7 @@ export const en = {
   'set.resetYes': 'Erase',
   'set.update': 'Look for an update',
   'set.updated': 'You have the newest version.',
+  'set.android': 'Get the Android app',
   'set.offline': 'Could not check. Are you online?',
   'set.version': 'Version {v}',
   'set.credits': 'About this game',

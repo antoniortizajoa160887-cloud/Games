@@ -2,12 +2,21 @@
 import { sound } from '../audio/audio';
 import { lang, t } from '../i18n';
 import { APP_VERSION, checkForUpdate, RELEASE_PAGE } from '../platform/update';
-import { buzz, openOutside } from '../platform/native';
+import { buzz, isNative, openOutside } from '../platform/native';
 import { profile, resetProgress, save, saveNow } from '../save/store';
 import { ask, drawTabs, openSheet, redraw } from './app';
 import { h, pic } from './dom';
 import { openGuides } from './howto';
 import { btn, choice, slider, toggle } from './parts';
+
+async function lookForUpdate() {
+  const r = await checkForUpdate(true);
+  if (r === 'new') return;
+  const note = openSheet({
+    title: 'Stellar Drop', body: h('p', { class: 'big' }, r === 'same' ? t('set.updated') : t('set.offline')),
+    foot: r === 'same' ? btn(t('ok'), () => note.close(), 'gold') : [btn(t('close'), () => note.close(), 'white slim'), btn(t('update.get'), () => openOutside(RELEASE_PAGE), 'gold')],
+  });
+}
 
 export function openSettings() {
   const set = profile.settings;
@@ -42,14 +51,9 @@ export function openSettings() {
       h('div', { class: 'gap' }),
       h('div', { class: 'col' },
         btn(t('set.guides'), openGuides, 'wide', 'icons/help'),
-        btn(t('set.update'), async () => {
-          const r = await checkForUpdate(true);
-          if (r === 'new') return;
-          const note = openSheet({
-            title: 'Stellar Drop', body: h('p', { class: 'big' }, r === 'same' ? t('set.updated') : t('set.offline')),
-            foot: r === 'same' ? btn(t('ok'), () => note.close(), 'gold') : [btn(t('close'), () => note.close(), 'white slim'), btn(t('update.get'), () => openOutside(RELEASE_PAGE), 'gold')],
-          });
-        }, 'white wide', 'icons/rocket'),
+        // a browser always has the newest version, so it offers the app instead
+        isNative ? btn(t('set.update'), () => void lookForUpdate(), 'white wide', 'icons/rocket')
+          : h('a', { class: 'btn white wide', href: RELEASE_PAGE, target: '_blank', rel: 'noopener' }, pic('icons/rocket'), h('span', t('set.android'))),
         btn(t('set.credits'), () => {
           const c = openSheet({ title: 'Stellar Drop', body: [h('div', { class: 'tippic' }, pic('logo')), h('p', { class: 'left' }, t('set.creditsText'))], foot: btn(t('ok'), () => c.close(), 'gold') });
         }, 'white wide', 'icons/heart'),

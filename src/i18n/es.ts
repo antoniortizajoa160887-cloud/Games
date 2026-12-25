@@ -335,6 +335,7 @@ export const es: Record<Key, string> = {
   'set.resetYes': 'Borrar',
   'set.update': 'Buscar una actualización',
   'set.updated': 'Ya tienes la versión más nueva.',
+  'set.android': 'Descargar la app de Android',
   'set.offline': 'No se pudo revisar. ¿Tienes internet?',
   'set.version': 'Versión {v}',
   'set.credits': 'Sobre este juego',

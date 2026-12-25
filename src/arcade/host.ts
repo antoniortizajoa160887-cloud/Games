@@ -257,7 +257,7 @@ export class Host implements Screen {
     this.bits.draw();
     for (const p of this.pops) {
       const k = p.t < 0.18 ? ease.outBack(p.t / 0.18) : 1;
-      this.words.draw(p.text, p.x, p.y - ease.outCubic(p.t) * p.rise, p.size * k, { alpha: p.t > 0.65 ? 1 - (p.t - 0.65) / 0.35 : 1, fill: p.fill, edge: p.edge });
+      this.words.draw(p.text, p.x, p.y - ease.outCubic(p.t) * p.rise, p.size * k, { alpha: p.t > 0.65 ? 1 - (p.t - 0.65) / 0.35 : 1, fill: p.fill, edge: p.edge, from: 6 * view.u, to: view.w - 6 * view.u });
     }
     g.flush();
   }
@@ -268,9 +268,7 @@ export class Host implements Screen {
   say(text: string, x: number, y: number, o: Partial<Pop> = {}) {
     if (o.tag) this.pops = this.pops.filter(p => p.tag !== o.tag);
     const u = view.u;
-    const size = (o.size ?? 22) * u;
-    const half = Math.min(view.w / 2 - 4, text.length * size * 0.28 + 6);
-    this.pops.push({ t: 0, dur: 0.95, fill: '#fff7e8', ...o, text, size, x: Math.max(half, Math.min(view.w - half, x)), y, rise: (o.rise ?? 34) * u });
+    this.pops.push({ t: 0, dur: 0.95, fill: '#fff7e8', ...o, text, size: (o.size ?? 22) * u, x, y, rise: (o.rise ?? 34) * u });
     if (this.pops.length > 14) this.pops.shift();
   }
 

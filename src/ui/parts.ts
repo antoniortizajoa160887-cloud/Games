@@ -98,13 +98,14 @@ export function slider(value: number, label: string, change: (v: number) => void
 }
 
 /** The stars and lines of a constellation, with room for its glow. */
-export function skyMap(id: SkyId, cls = '', opts: { lit?: boolean; draw?: boolean } = {}): SVGElement {
+export function skyMap(id: SkyId, cls = '', opts: { lit?: boolean; draw?: boolean; round?: boolean } = {}): SVGElement {
   const c = SKY[id];
   const size = Math.max(c.w, c.h);
-  const pad = size * 0.14 + 2;
-  const box = size + pad * 2;
-  const ox = (box - c.w) / 2;
-  const oy = (box - c.h) / 2;
+  // in a round frame the corners are missing, so there the stars have to fit into a circle
+  const ring = opts.round ? around(c.s) : null;
+  const box = ring ? ring.r * 2.5 + 2 : size * 1.28 + 4;
+  const ox = box / 2 - (ring ? ring.x : c.w / 2);
+  const oy = box / 2 - (ring ? ring.y : c.h / 2);
   const u = box / 100;
   const el = svg('svg', { viewBox: `0 0 ${box.toFixed(1)} ${box.toFixed(1)}`, class: `skymap ${opts.lit ? 'lit' : ''} ${opts.draw ? 'draw' : ''} ${cls}`, 'aria-hidden': 'true' });
   c.l.forEach(([a, b], i) => {
@@ -123,6 +124,23 @@ export function skyMap(id: SkyId, cls = '', opts: { lit?: boolean; draw?: boolea
     el.append(g);
   });
   return el;
+}
+
+/** The smallest circle around some points: it steps towards the farthest one, a little less each time. */
+function around(points: readonly (readonly number[])[]) {
+  let [x, y] = points[0];
+  let r = 0;
+  for (let i = 2; i < 200; i++) {
+    let far = points[0];
+    r = 0;
+    for (const p of points) {
+      const d = Math.hypot(p[0] - x, p[1] - y);
+      if (d > r) [r, far] = [d, p];
+    }
+    x += (far[0] - x) / i;
+    y += (far[1] - y) / i;
+  }
+  return { x, y, r };
 }
 
 function spark(r: number): string {

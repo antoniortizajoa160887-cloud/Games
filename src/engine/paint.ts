@@ -326,8 +326,8 @@ export class Words {
     g.paint('words', () => canvas(this.W, this.H * rows)[0]);
   }
 
-  /** Draws text centred at (x, y), `size` high. */
-  draw(text: string, x: number, y: number, size: number, o: { alpha?: number; fill?: string; edge?: string; rot?: number; sx?: number; sy?: number; font?: string } = {}) {
+  /** Draws text centred at (x, y), `size` high. With `from` and `to` it moves aside to stay between them. */
+  draw(text: string, x: number, y: number, size: number, o: { alpha?: number; fill?: string; edge?: string; rot?: number; sx?: number; sy?: number; from?: number; to?: number } = {}) {
     const fill = o.fill ?? '#fff7e8';
     const edge = o.edge ?? '#1a2257';
     const key = `${text}|${fill}|${edge}`;
@@ -359,6 +359,9 @@ export class Words {
       this.map.set(key, e);
     }
     this.slots[e.i].used = ++this.n;
+    const half = (e.w * size) / 92;
+    if (o.to !== undefined) x = Math.min(x, o.to - half);
+    if (o.from !== undefined) x = Math.max(x, o.from + half);
     const all = this.g.get('words');
     const H = this.H * this.rows;
     const s = { ...all, u0: 0.5 - e.w / 2 / this.W, u1: 0.5 + e.w / 2 / this.W, v0: (e.i * this.H + 1) / H, v1: ((e.i + 1) * this.H - 1) / H, w: e.w, h: this.H - 2, cx: e.w / 2, cy: this.H / 2 };

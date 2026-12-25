@@ -427,7 +427,8 @@ export async function fetchImage(url: string): Promise<TexImageSource> {
     pictures.set(url, p);
     p.catch(() => pictures.delete(url));
   }
-  const blob = await p;
+  const blob = await p.catch(() => null);
+  if (!blob) return plainImage(url);
   if (typeof createImageBitmap === 'function') {
     try {
       return await createImageBitmap(blob, { premultiplyAlpha: 'premultiply' });
@@ -435,8 +436,14 @@ export async function fetchImage(url: string): Promise<TexImageSource> {
       /* fall through to a plain image */
     }
   }
+  return plainImage(URL.createObjectURL(blob));
+}
+
+/** The way that every browser knows. */
+async function plainImage(src: string): Promise<HTMLImageElement> {
   const img = new Image();
-  img.src = URL.createObjectURL(blob);
+  img.crossOrigin = 'anonymous';
+  img.src = src;
   await img.decode();
   return img;
 }

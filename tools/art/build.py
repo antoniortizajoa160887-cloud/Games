@@ -3,7 +3,7 @@
 
 Usage: python tools/art/build.py RAW_DIR OUT_DIR MANIFEST_JSON [only,only]
 
-RAW_DIR holds the original PNG sheets (too big for the repository, see tools/art/README.md).
+RAW_DIR holds the original sheets as PNG or WebP (too big for the repository, see tools/art/README.md).
 Every atlas gets an entry in the manifest: sprite name -> [x, y, w, h, cx, cy, r]
 where (cx, cy, r) is the round body of the sprite in atlas pixels, relative to its corner.
 """
@@ -24,7 +24,11 @@ manifest = json.load(open(MANIFEST)) if os.path.exists(MANIFEST) else {}
 
 
 def load(name):
-    return Image.open(os.path.join(RAW, name + '.png'))
+    for end in ('.png', '.webp'):
+        path = os.path.join(RAW, name + end)
+        if os.path.exists(path):
+            return Image.open(path)
+    raise FileNotFoundError(name)
 
 
 def cells(im, cols, rows, thresh=10, pad=6):
@@ -210,10 +214,31 @@ if want('logo'):
     print('logo', im.size)
 
 # ---------------------------------------------------------------- opaque pictures
+def without_moon(im):
+    """The home picture was painted with a big moon where the logo goes: fills it with the sky beside it."""
+    a = np.asarray(im).astype(np.float32)
+    x0, x1, y0, y1 = 300, 790, 40, 600
+
+    def side(c0, c1):
+        return ndimage.gaussian_filter(np.median(a[y0:y1, c0:c1], axis=1), (34, 0), mode='nearest')
+    left, right = side(300, 345) * .6 + side(180, 250) * .4, side(775, 850)
+    t = np.linspace(0, 1, x1 - x0)[None, :, None]
+    t = t * t * (3 - 2 * t)
+    fill = left[:, None] * (1 - t) + right[:, None] * t
+    fill += ndimage.gaussian_filter(np.random.default_rng(3).normal(0, 1, (y1 - y0, x1 - x0)), 1.1)[..., None] * 1.6
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    m = np.clip((1 - np.hypot((xx - 541) / 240, (yy - 312) / 262)) / .34, 0, 1)
+    m = (m * m * (3 - 2 * m))[..., None]
+    a[y0:y1, x0:x1] = a[y0:y1, x0:x1] * (1 - m) + fill * m
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 for name, q in (('bg_space', 84), ('bg_sea', 82), ('bg_gems', 82), ('bg_sweets', 82), ('bg_nebula', 82), ('bg_table', 80), ('bg_meadow', 82), ('home_a', 86)):
     out = name.replace('_', '-').replace('home-a', 'bg-home')
     if want(out):
         im = load(name).convert('RGB').resize((1080, 1920), Image.LANCZOS)
+        if name == 'home_a':
+            im = without_moon(im)
         save(out, im, q)
         print(out, os.path.getsize(os.path.join(OUT, out + '.webp')) // 1024, 'KB')
 

@@ -65,7 +65,7 @@ export function map(): Screen {
             if (state !== 'locked') sound.play('tap');
             openLevel(level);
           },
-        }, h('span', { class: 'disc' }, def.boss ? pic(`boss-${world.id}/${have ? 'calm' : 'idle'}`, state === 'locked' ? 'dim' : '') : state === 'done' ? skyMap(def.sky, '', { lit: true }) : h('b', { class: 'num' }, String(level))),
+        }, h('span', { class: 'disc' }, def.boss ? pic(`boss-${world.id}/${have ? 'calm' : 'idle'}`, state === 'locked' ? 'dim' : '') : state === 'done' ? skyMap(def.sky, '', { lit: true, round: true }) : h('b', { class: 'num' }, String(level))),
           state === 'done' ? [h('i', { class: 'no num' }, String(level)), stars(have)] : null, state === 'now' ? pic('luma-ufo/idle', spot(i + 1).x > p.x ? 'ship left' : 'ship') : null); // beside the way on, not over it
         sec.append(node);
       }

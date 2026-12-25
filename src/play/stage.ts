@@ -708,10 +708,13 @@ export class Stage {
       g.spr(f.s, p.x, p.y, r / f.s.r, { rot: f.spin * p.t, tint: f.what === 'bolt' ? f.tint : 0xffffff });
     }
     dome();
+    // the edges of the screen, as the dome counts
+    const edge = 8 * this.opts.unit;
+    const from = (edge - this.dx) / this.scale, to = (g.w - edge - this.dx) / this.scale;
     for (const p of this.popups) {
       const t = p.t;
       const k = t < 0.2 ? ease.outBack(t / 0.2) : 1;
-      this.words.draw(p.text, p.x, p.y - ease.outCubic(t) * p.rise, ((p.size * this.opts.unit) / this.scale) * k, { alpha: t > 0.65 ? 1 - (t - 0.65) / 0.35 : 1, fill: p.fill, edge: p.edge });
+      this.words.draw(p.text, p.x, p.y - ease.outCubic(t) * p.rise, ((p.size * this.opts.unit) / this.scale) * k, { alpha: t > 0.65 ? 1 - (t - 0.65) / 0.35 : 1, fill: p.fill, edge: p.edge, from, to });
     }
     g.view(0, 0, 1);
     if (this.flash > 0.01) g.box(g.get('fx/white'), 0, 0, g.w, g.h, { alpha: this.flash * 0.7, tint: this.flashTint, add: true });

@@ -395,6 +395,8 @@ export class Play implements Screen {
   private shownHp = -1;
   private bossHp(hp: number) {
     const max = this.game.cfg.boss!.hp;
+    // the sparks of two hits can arrive in the wrong order
+    if (this.shownHp >= 0) hp = Math.min(hp, this.shownHp);
     this.shownHp = hp;
     this.ui.hp.style.width = `${(hp / max) * 100}%`;
     this.ui.hpText.textContent = num(hp);
@@ -671,9 +673,7 @@ export class Play implements Screen {
         if (e.tier >= 9) sound.play('meow', { vol: 0.5, delay: 0.25 });
         buzz(e.tier >= 9 ? 'heavy' : e.tier >= 6 ? 'medium' : 'light');
         if (e.chain >= 2) {
-          const size = 22 + Math.min(6, e.chain) * 3;
-          const half = ((size * view.u) / this.stage.scale) * 1.7;
-          this.stage.say(tk('play.chain' + Math.min(5, e.chain)), clamp(e.x, half, g.dome.w - half), Math.max(60, e.y - radiusOf(e.tier) - 42), { size, fill: e.chain >= 4 ? '#fff3a8>#ff9bd0' : '#ffffff>#bfe0ff', dur: 1.1, tag: 'chain' });
+          this.stage.say(tk('play.chain' + Math.min(5, e.chain)), e.x, Math.max(60, e.y - radiusOf(e.tier) - 42), { size: 22 + Math.min(6, e.chain) * 3, fill: e.chain >= 4 ? '#fff3a8>#ff9bd0' : '#ffffff>#bfe0ff', dur: 1.1, tag: 'chain' });
         }
         this.made(e.tier);
         const missions = count(profile, { d: 'make', tier: e.tier });
@@ -692,12 +692,10 @@ export class Play implements Screen {
         }
         break;
       }
-      case 'first': {
-        const half = 90;
-        this.stage.say(t('play.first', { name: pieceName(this.theme, e.tier), n: e.points }), clamp(e.x, half, g.dome.w - half), Math.max(50, e.y - radiusOf(e.tier) - 14), { size: 25, fill: '#fffbe0>#ffc93d', edge: '#7a3a10', dur: 1.7, tag: 'first' });
+      case 'first':
+        this.stage.say(t('play.first', { name: pieceName(this.theme, e.tier), n: e.points }), e.x, Math.max(50, e.y - radiusOf(e.tier) - 14), { size: 25, fill: '#fffbe0>#ffc93d', edge: '#7a3a10', dur: 1.7, tag: 'first' });
         sound.play('magic', { vol: 0.55, delay: 0.12 });
         break;
-      }
       case 'boost':
         sound.play('magic', { vol: 0.8 });
         this.made(e.tier);
@@ -751,7 +749,7 @@ export class Play implements Screen {
       case 'boss-attack':
         sound.play('growl', { rate: { umbra: 1, gulp: 0.8, grumble: 0.66, licorice: 1.25 }[g.cfg.boss!.id] });
         buzz('heavy');
-        this.stage.say(tk('attack.' + e.attack), g.dome.w / 2, 40, { size: 32, fill: '#fff0f0>#ff9b9b', edge: '#7a1c3c', dur: 1.2 });
+        this.stage.say(tk('attack.' + e.attack), g.dome.w / 2, 40, { size: 32, fill: '#fff0f0>#ff9b9b', edge: '#7a1c3c', dur: 1.2, tag: 'attack' });
         break;
       case 'boss-warn': if (e.left <= 2) sound.play('tick', { rate: 0.8 }); break;
       case 'win': void this.won(); break;
@@ -790,7 +788,7 @@ export class Play implements Screen {
     save();
     sound.play('tada', { vol: 0.7 });
     this.stage.cheer('cheer', 1.6);
-    this.stage.say(t('play.wishDone'), this.game.dome.w / 2, 90, { size: 28, fill: '#fff3a8>#ffb0d8', dur: 1.5 });
+    this.stage.say(t('play.wishDone'), this.game.dome.w / 2, 90, { size: 28, fill: '#fff3a8>#ffb0d8', dur: 1.5, tag: 'wish' });
     replay(this.ui.wish, 'granted');
     setTimeout(() => !this.gone && this.drawWish(), 700);
   }
@@ -811,6 +809,7 @@ export class Play implements Screen {
     await wait(g.cfg.boss ? 700 : 900);
     if (this.gone) return;
     if (g.cfg.boss) {
+      if (this.shownHp !== g.hp) this.bossHp(g.hp);
       this.stage.bossFell();
       sound.play('shine');
       this.flash(t('boss.calm', { name: tk('boss.' + g.cfg.boss.id) }));

@@ -332,7 +332,8 @@ export function toast(pic_: string, title: string, text = '', tap?: () => void) 
 }
 
 function nextNote() {
-  if (showing >= 2 || !notes.length) return;
+  // above a result card there is room for one
+  if (showing >= (stack.length ? 1 : 2) || !notes.length) return;
   const n = notes.shift()!;
   showing++;
   const box = h('div', { class: 'toast' }, pic(n.pic), h('span', h('b', n.title), n.text ? h('small', n.text) : null));

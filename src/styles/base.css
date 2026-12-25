@@ -85,6 +85,7 @@ h1, h2, h3, .num { font-family: var(--display); font-weight: 800; line-height: 1
 .btn[disabled] { filter: grayscale(.85) brightness(1.02); opacity: .6; pointer-events: none; }
 .btn .pic { width: 2.6rem; margin: -.4rem 0; filter: drop-shadow(0 .15rem .15rem rgba(0, 0, 0, .25)); }
 .btn.small .pic { width: 2.1rem; }
+a.btn { text-decoration: none; }
 .btn.glow { isolation: isolate; }
 .btn.glow::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .75) 50%, transparent 62%) no-repeat -160% 0 / 100% 100%; animation: shine 3.4s infinite; }
 @keyframes shine { 0%, 55% { background-position: -160% 0; } 90%, 100% { background-position: 260% 0; } }
