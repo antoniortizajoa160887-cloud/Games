@@ -3,10 +3,11 @@ import { angleTo, clamp, clamp01, damp, ease, lerp, smooth } from '../core/math'
 import { FACES, LEFT_SIDE, LOOKS, SKINS, TINTS, type Look, type SkinId, type ThemeId } from '../data/themes';
 import { SKY, type Constellation, type SkyId } from '../data/sky';
 import { WILD, WILD_RADIUS, radiusOf } from '../data/tiers';
-import type { Gfx, Sprite } from '../engine/gfx';
-import { drawFace, type Mood } from '../engine/face';
-import { paintBasics, Words } from '../engine/paint';
+import { ink, partOf, type Gfx, type Sprite, type Veil } from '../engine/gfx';
+import { drawFace, type Look as FaceLook, type Mood } from '../engine/face';
+import { paintBasics } from '../engine/paint';
 import { Particles } from '../engine/particles';
+import { poptime, wordsOf, type Words } from '../engine/words';
 import { OVER_SECONDS, type Game, type Piece } from '../sim/game';
 import type { BossId, GameEvent } from '../sim/types';
 import { DT } from '../sim/world';
@@ -50,6 +51,9 @@ interface View {
   frame: number;
   /** 1 as painted, -1 mirrored, between them while it turns around */
   turn: number;
+  /** where it is in the picture that is being painted */
+  x: number;
+  y: number;
 }
 
 interface Flyer {
@@ -74,6 +78,12 @@ interface Flyer {
 interface Popup { text: string; x: number; y: number; t: number; dur: number; size: number; fill: string; edge?: string; rise: number; /** a new word with the same tag takes the place of the old one */ tag?: string }
 
 const LUMA_W = 104;
+const WHITE = ink(0xffffff, 1);
+const SHADOW = ink(0xffffff, 0.5);
+/** how deep the flat top of each base lies in its picture */
+const SINK: Record<string, number> = { ice: 0.03, reef: 0.13, stone: 0.16, cherry: 0.02 };
+const skinOf = (o: StageOpts) => SKINS.find(s => s.id === o.skin) ?? SKINS[0];
+const baseOf = (o: StageOpts) => skinOf(o).base || LOOKS[o.world].base;
 
 export class Stage {
   game: Game | null = null;
@@ -124,25 +134,25 @@ export class Stage {
   private danger = 0;
   private airT = 0;
   private tier = 2;
+  /** the pictures of the pieces, by tier */
+  private pics: Sprite[] = [];
+  private foot!: Sprite;
+  private beam!: Sprite;
+  /** Luma in the saucer, by mood; they hang from their lower edge */
+  private ships: Record<string, Sprite> = {};
+  private shown: View[] = [];
+  private gaze: FaceLook = { mood: 'open' };
+  /** the dome as it is painted now, and the parts of its front that are not empty */
+  private painted = '';
+  private glassK = 1;
+  private front: { s: Sprite; x: number; y: number; w: number; h: number }[] = [];
+  private veil: Veil = { color: [12, 18, 56], stops: [] };
 
   constructor(readonly g: Gfx, private hooks: StageHooks) {
     paintBasics(g);
     this.bits = new Particles(g);
     this.air = new Particles(g);
-    this.words = new Words(g);
-    g.paint('veil', () => {
-      const c = document.createElement('canvas');
-      c.width = 4;
-      c.height = 256;
-      const x = c.getContext('2d')!;
-      const f = x.createLinearGradient(0, 0, 0, 256);
-      f.addColorStop(0, 'rgba(12,18,56,1)');
-      f.addColorStop(0.45, 'rgba(12,18,56,.55)');
-      f.addColorStop(1, 'rgba(12,18,56,0)');
-      x.fillStyle = f;
-      x.fillRect(0, 0, 4, 256);
-      return c;
-    });
+    this.words = wordsOf(g);
   }
 
   set quality(q: number) {
@@ -151,21 +161,27 @@ export class Stage {
   }
 
   /** Loads every picture a game needs. */
-  static sheets(o: Pick<StageOpts, 'theme' | 'world' | 'boss'>): string[] {
-    return ['pieces-' + o.theme, 'objects', 'luma-ufo', 'bases', LOOKS[o.world].bg, 'icons', ...(o.boss ? ['boss-' + o.world] : [])];
-  }
-
   async load(o: StageOpts) {
-    const need = Stage.sheets(o);
-    await Promise.all(need.map(s => this.g.sheet(s)));
-    if (o.sky) void this.g.sheet('figures-' + o.world).then(() => this.g.trim([...need, 'figures-' + o.world]));
-    else this.g.trim(need);
+    const need: [sheet: string, only?: string][] = [['pieces-' + o.theme], ['objects'], ['luma-ufo'], ['bases', baseOf(o)], [LOOKS[o.world].bg]];
+    if (o.boss) need.push(['boss-' + o.world]);
+    if (o.sky) need.push(['figures-' + o.world, o.sky]);
+    await Promise.all(need.map(([sheet, only]) => this.g.sheet(sheet, only)));
+    this.g.trim(need.map(n => n.join('/')));
   }
 
   setGame(game: Game, opts: StageOpts) {
     this.game = game;
     this.opts = opts;
     this.look = LOOKS[opts.world];
+    this.pics = Array.from({ length: WILD + 1 }, (_, i) => this.g.get(`pieces-${opts.theme}/${Math.max(1, i)}`));
+    const foot = this.g.get('bases/' + baseOf(opts));
+    this.foot = { ...foot, cx: foot.w / 2, cy: foot.h * (SINK[baseOf(opts)] ?? 0.02) };
+    this.beam = { ...this.g.get('fx/beam'), cy: 0 };
+    for (const mood of ['idle', 'aim', 'cheer', 'worried']) {
+      const s = this.g.get('luma-ufo/' + mood);
+      this.ships[mood] = { ...s, cx: s.w / 2, cy: s.h };
+    }
+    this.words.prepare();
     this.views.clear();
     this.flyers.length = this.popups.length = 0;
     this.bits.clear();
@@ -207,13 +223,28 @@ export class Stage {
     this.dy = g.h - bottom - (base + d.h) * this.scale;
     const extra = this.dy - top - above * this.scale;
     if (extra > 40) this.dy -= Math.min(26, extra * 0.22);
+    this.paintGlass();
+    const V = Math.max(200, this.dy * 1.15);
+    this.veil.stops = [[0, 0.62], [V * 0.45, 0.341], [V, 0]];
+    this.lumaFit = clamp((this.above() - 35) / LUMA_W, 0.7, 1);
+    this.placeSky();
+  }
+
+  /** Paints the dome; that takes a while, so only when it has to look different. */
+  private paintGlass() {
+    const g = this.g;
+    const d = this.game!.dome;
     const k = Math.min(3, this.scale * g.ratio);
-    const skin = SKINS.find(s => s.id === this.opts.skin) ?? SKINS[0];
+    const skin = skinOf(this.opts);
+    const key = [this.opts.world, skin.id, k.toFixed(3), JSON.stringify(d)].join();
+    if (key === this.painted) return;
+    this.painted = key;
+    this.glassK = k;
     const art = paintDome(d, this.look, skin.glass ?? this.look.glass, skin.rim, k);
     g.paint('dome-back', () => art.back);
     g.paint('dome-front', () => art.front);
-    this.lumaFit = clamp((this.above() - 35) / LUMA_W, 0.7, 1);
-    this.placeSky();
+    const s = g.get('dome-front');
+    this.front = art.parts.map(([x, y, w, h]) => ({ s: partOf(s, (x + PAD) * k / s.w, (y + DOME_TOP) * k / s.h, w * k / s.w, h * k / s.h), x, y, w, h }));
   }
 
   /** The free space between the head-up display and the rim, in dome units. */
@@ -279,7 +310,7 @@ export class Stage {
   private view(p: Piece): View {
     let v = this.views.get(p.id);
     if (!v) {
-      v = { ang: p.a, sq: 0, sqv: 0, sqa: 0, pop: 1, popv: 0, blink: 0, next: this.t + 0.5 + Math.random() * 4, joy: 0, ouch: 0, frame: this.frame, turn: p.y < 0 ? 1 : this.side(p) };
+      v = { ang: p.a, sq: 0, sqv: 0, sqa: 0, pop: 1, popv: 0, blink: 0, next: this.t + 0.5 + Math.random() * 4, joy: 0, ouch: 0, frame: this.frame, turn: p.y < 0 ? 1 : this.side(p), x: 0, y: 0 };
       this.views.set(p.id, v);
     }
     return v;
@@ -548,7 +579,7 @@ export class Stage {
     // Luma follows the aim on a soft spring and leans into the move
     const want = game.aim;
     const before = this.aimX;
-    this.aimX = damp(this.aimX, want, 20, dt);
+    this.aimX = damp(this.aimX, want, 38, dt);
     this.aimV = damp(this.aimV, dt > 0 ? (this.aimX - before) / dt : 0, 10, dt);
     this.hang = damp(this.hang, radiusOf(game.cur), 14, dt);
     if (this.lastCur !== game.cur && game.wait < 0.3) {
@@ -692,15 +723,15 @@ export class Stage {
     dome();
     const d = game.dome;
     const back = g.get('dome-back');
-    const front = g.get('dome-front');
-    g.box(back, -PAD, -DOME_TOP, back.w / (this.scale * g.ratio) * this.fit(back, d.w), back.h / (this.scale * g.ratio) * this.fit(back, d.w));
+    g.box(back, -PAD, -DOME_TOP, back.w / this.glassK, back.h / this.glassK);
     this.gadgets(a);
     this.pieces(a);
     this.bits.draw();
     this.magnets(a);
-    g.box(front, -PAD, -DOME_TOP, front.w / (this.scale * g.ratio) * this.fit(front, d.w), front.h / (this.scale * g.ratio) * this.fit(front, d.w));
+    for (const p of this.front) g.box(p.s, p.x, p.y, p.w, p.h);
     this.rimLine();
-    this.base(d.w, d.h);
+    // the flat top of the base touches the glass
+    g.spr(this.foot, d.w / 2, d.h + 7, (d.w + 46) / (this.foot.w * 0.94));
     this.saucer();
     g.view(0, 0, 1);
     this.air.draw();
@@ -715,9 +746,8 @@ export class Stage {
     const edge = 8 * this.opts.unit;
     const from = (edge - this.dx) / this.scale, to = (g.w - edge - this.dx) / this.scale;
     for (const p of this.popups) {
-      const t = p.t;
-      const k = t < 0.2 ? ease.outBack(t / 0.2) : 1;
-      this.words.draw(p.text, p.x, p.y - ease.outCubic(t) * p.rise, ((p.size * this.opts.unit) / this.scale) * k, { alpha: t > 0.65 ? 1 - (t - 0.65) / 0.35 : 1, fill: p.fill, edge: p.edge, from, to });
+      const [k, alpha] = poptime(p.t);
+      this.words.draw(p.text, p.x, p.y - ease.outCubic(p.t) * p.rise, ((p.size * this.opts.unit) / this.scale) * k, { alpha, fill: p.fill, edge: p.edge, from, to });
     }
     g.view(0, 0, 1);
     if (this.flash > 0.01) g.box(g.get('fx/white'), 0, 0, g.w, g.h, { alpha: this.flash * 0.7, tint: this.flashTint, add: true });
@@ -729,16 +759,10 @@ export class Stage {
     g.flush();
   }
 
-  private fit(s: Sprite, w: number) {
-    // the picture may be a little sharper or softer than the screen: stretch it to the dome
-    return ((w + PAD * 2) * this.scale * this.g.ratio) / s.w;
-  }
-
   private background() {
     const g = this.g;
     const lean = ((this.aimX / this.game!.dome.w) - 0.5) * -10;
-    g.cover(g.get(this.look.bg), lean, Math.sin(this.t * 0.2) * 3, 1.035);
-    g.box(g.get('veil'), 0, 0, g.w, Math.max(200, this.dy * 1.15), { alpha: 0.62 });
+    g.cover(g.get(this.look.bg), lean, Math.sin(this.t * 0.2) * 3, 1.035, this.veil);
   }
 
   private constellation() {
@@ -784,16 +808,6 @@ export class Stage {
     const x = g.w / 2 + (this.bossHurt > 0 ? Math.sin(this.t * 70) * 5 : 0) + Math.sin(this.t * 0.9) * 5;
     g.spr(g.get('fx/glow'), x, y, (h * 0.95) / 64, { tint: this.look.glow, alpha: 0.28, add: true });
     g.spr(s, x, y + 6, k, { white: this.bossHurt > 0.22 ? (this.bossHurt - 0.22) * 6 : 0, rot: Math.sin(this.t * 1.1) * 0.025, sy: 1 + Math.sin(this.t * 2.2) * 0.012 });
-  }
-
-  private base(w: number, h: number) {
-    const g = this.g;
-    const skin = SKINS.find(s => s.id === this.opts.skin) ?? SKINS[0];
-    const s = g.get('bases/' + (skin.base || this.look.base));
-    const k = (w + 46) / (s.w * 0.94);
-    // the flat top of the base touches the glass
-    const drop = { ice: 0.03, reef: 0.13, stone: 0.16, cherry: 0.02 }[skin.base || this.look.base] ?? 0.02;
-    g.spr({ ...s, cx: s.w / 2, cy: s.h * drop }, w / 2, h + 7, k);
   }
 
   private rimLine() {
@@ -871,66 +885,77 @@ export class Stage {
   private pieces(a: number) {
     const g = this.g;
     const game = this.game!;
-    const theme = this.opts.theme;
     const list = game.pieces;
+    const { shown } = this;
     const shadow = g.get('fx/shadow');
-    for (const p of list) {
-      const x = lerp(p.px, p.x, a);
-      const y = lerp(p.py, p.y, a);
-      g.spr(shadow, x, y + p.r * 0.1, (p.r * 1.13) / 64, { alpha: 0.5 });
+    shown.length = list.length;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const v = (shown[i] = this.view(p));
+      v.x = lerp(p.px, p.x, a);
+      v.y = lerp(p.py, p.y, a);
+      const k = (p.r * 1.13) / 64;
+      g.put(shadow, v.x, v.y + p.r * 0.1, k, k, 0, SHADOW);
     }
     // twins of the piece in Luma's beam glow softly
     if (!this.empty && game.status === 'play' && this.running) {
-      const k = 0.26 + 0.16 * Math.sin(this.t * 4);
-      for (const p of list) {
-        if (p.kind !== 'piece' || p.ice || (p.tier !== game.cur && game.cur !== WILD)) continue;
-        if (game.cur === WILD && p.tier < 4) continue;
-        g.spr(g.get('fx/halo'), lerp(p.px, p.x, a), lerp(p.py, p.y, a), (p.r * 1.28) / 64, { tint: 0xfff3c0, alpha: k, add: true });
+      const col = ink(0xfff3c0, 0.26 + 0.16 * Math.sin(this.t * 4), true);
+      const halo = g.get('fx/halo');
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (p.kind !== 'piece' || p.ice || (game.cur === WILD ? p.tier < 4 : p.tier !== game.cur)) continue;
+        const k = (p.r * 1.28) / 64;
+        g.put(halo, shown[i].x, shown[i].y, k, k, 0, col);
       }
     }
     for (const o of this.ghosts) {
-      const s = g.get(`pieces-${theme}/${o.tier}`);
+      const s = this.pics[o.tier];
       const t = ease.inQuad(o.t);
       g.spr(s, lerp(o.x, o.x1, t), lerp(o.y, o.y1, t), (o.r / s.r) * (1 - 0.3 * t), { rot: o.a, sx: o.turn, white: 0.5 * t, alpha: 1 - t * 0.5 });
     }
-    for (const p of list) this.piece(p, a);
-    if (this.opts.faces) for (const p of list) this.faceOf(p, a);
-    for (const p of list) this.cover(p, a);
+    for (let i = 0; i < list.length; i++) this.piece(list[i], shown[i]);
+    if (this.opts.faces) for (let i = 0; i < list.length; i++) this.faceOf(list[i], shown[i]);
+    for (let i = 0; i < list.length; i++) if (list[i].ice > 0 || list[i].kind === 'bubble' || list[i].kind === 'bomb') this.cover(list[i], shown[i]);
   }
 
-  private piece(p: Piece, a: number) {
+  private picture(p: Piece): Sprite {
     const g = this.g;
-    const v = this.view(p);
-    const x = lerp(p.px, p.x, a);
-    const y = lerp(p.py, p.y, a);
-    const theme = this.opts.theme;
-    let name = '';
+    switch (p.kind) {
+      case 'piece': return this.pics[p.tier];
+      case 'wild': return this.pics[WILD];
+      case 'rock': return g.get(p.hp > 1 || p.r < 20 ? 'objects/rock' : 'objects/rock2');
+      case 'bubble': return g.get('objects/starlet');
+      case 'bomb': return g.get('objects/bomb');
+      case 'dough': return g.get(g.has('pieces-sweets/9') ? 'pieces-sweets/9' : 'objects/crate');
+      case 'gift': return g.get('objects/capsule');
+      case 'bumper': return g.get('objects/bumper');
+      default: return g.get('objects/peg');
+    }
+  }
+
+  private piece(p: Piece, v: View) {
+    const g = this.g;
+    const { x, y } = v;
+    const s = this.picture(p);
     let k = 1;
-    if (p.kind === 'piece') name = `pieces-${theme}/${p.tier}`;
-    else if (p.kind === 'wild') {
-      name = `pieces-${theme}/${WILD}`;
+    let rot = v.ang;
+    if (p.kind === 'wild') {
       if (Math.random() < 0.35 * this.bits.amount) this.bits.add('fx/spark', x + (Math.random() - 0.5) * 20, y + (Math.random() - 0.5) * 20, { size: 5, life: 0.5, tint: [0xffb0c8, 0xffe08a, 0x9ff5ec, 0xc8a8ff][Math.floor(Math.random() * 4)], add: true });
-    } else if (p.kind === 'rock') name = p.hp > 1 || p.r < 20 ? 'objects/rock' : 'objects/rock2';
-    else if (p.kind === 'bubble') name = 'objects/starlet';
-    else if (p.kind === 'bomb') {
-      name = 'objects/bomb';
+    } else if (p.kind === 'bubble') {
+      k = 0.74;
+      rot += Math.sin(this.t * 2 + p.id) * 0.12;
+    } else if (p.kind === 'bomb') {
       if (Math.random() < 0.4 * this.bits.amount) this.bits.add('fx/spark', x + p.r * 0.55, y - p.r * 1.35, { vx: 30 + Math.random() * 40, vy: -40 - Math.random() * 40, g: 200, size: 4, life: 0.35, tint: 0xffc45c, add: true });
       if (p.fuse <= 3) k = 1 + 0.05 * Math.sin(this.t * 14);
-    } else if (p.kind === 'dough') name = 'pieces-sweets/9';
-    else if (p.kind === 'gift') name = 'objects/capsule';
-    else if (p.kind === 'bumper') name = 'objects/bumper';
-    else name = 'objects/peg';
-    if (p.kind === 'dough' && !g.has(name)) name = 'objects/crate';
-    const s = g.get(name);
-    if (p.kind === 'bubble') k *= 0.74;
+    }
     const glow = p.leaving >= 0 ? 1 - p.leaving / 0.34 : 0;
     // squash: flatter along the hit, wider across
-    const sq = v.sq;
-    const base = (p.r / s.r) * v.pop * k * (1 + glow * 0.12);
-    const c2 = Math.cos(v.sqa) ** 2;
-    const sx = 1 - sq * (c2 * 1.5 - 0.5);
-    const sy = 1 - sq * ((1 - c2) * 1.5 - 0.5);
-    g.spr(s, x, y, base, { rot: v.ang + (p.kind === 'bubble' ? Math.sin(this.t * 2 + p.id) * 0.12 : 0), sx: sx * v.turn, sy, white: glow * 0.55 + (v.pop > 1.15 && v.joy > 0.6 ? 0.12 : 0) });
+    k *= (p.r / s.r) * v.pop * (1 + glow * 0.12);
+    const c = Math.cos(v.sqa);
+    const sx = 1 - v.sq * (c * c * 1.5 - 0.5);
+    const sy = 1 - v.sq * ((1 - c * c) * 1.5 - 0.5);
+    const white = glow * 0.55 + (v.pop > 1.15 && v.joy > 0.6 ? 0.12 : 0);
+    g.put(s, x, y, k * sx * v.turn, k * sy, rot, WHITE, WHITE, Math.min(255, Math.round(white * 255)));
     if (this.picking && this.picking.ok(p)) {
       const on = p.id === this.picked;
       g.spr(g.get('fx/halo'), x, y, (p.r * (on ? 1.42 : 1.3)) / 64, { tint: on ? 0xffe08a : 0xffffff, alpha: on ? 1 : 0.4 + 0.2 * Math.sin(this.t * 6 + p.id), add: true });
@@ -952,30 +977,28 @@ export class Stage {
     return 'open';
   }
 
-  private faceOf(p: Piece, a: number) {
+  private faceOf(p: Piece, v: View) {
     if (p.kind !== 'piece' && p.kind !== 'wild') return;
-    const v = this.view(p);
-    const x = lerp(p.px, p.x, a);
-    const y = lerp(p.py, p.y, a);
-    const f = FACES[this.opts.theme][p.tier - 1];
-    const game = this.game!;
+    const { gaze } = this;
     // everybody watches the piece in the beam
-    const tx = this.aimX - x;
-    const ty = game.dropY() - y;
-    const n = Math.hypot(tx, ty) || 1;
-    const mood = this.mood(p, v);
-    drawFace(this.g, f, x, y, p.r * v.pop, v.ang, mood, { lookX: tx / n, lookY: ty / n, blink: v.blink > 0, turn: v.turn });
-    if (mood === 'sleep' && p.r > 26) {
+    const tx = this.aimX - v.x;
+    const ty = this.game!.dropY() - v.y;
+    const n = Math.sqrt(tx * tx + ty * ty) || 1;
+    gaze.mood = this.mood(p, v);
+    gaze.x = tx / n;
+    gaze.y = ty / n;
+    gaze.blink = v.blink > 0;
+    gaze.turn = v.turn;
+    drawFace(this.g, FACES[this.opts.theme][p.tier - 1], v.x, v.y, p.r * v.pop, v.ang, gaze);
+    if (gaze.mood === 'sleep' && p.r > 26) {
       const t = (this.t * 0.45 + p.id * 0.37) % 1;
-      this.g.spr(this.g.get('fx/zed'), x + p.r * (0.55 + 0.25 * Math.sin(t * 5)), y - p.r * (0.6 + t * 0.7), (5 + t * 7) / 64, { alpha: Math.sin(t * Math.PI) * 0.8 });
+      this.g.spr(this.g.get('fx/zed'), v.x + p.r * (0.55 + 0.25 * Math.sin(t * 5)), v.y - p.r * (0.6 + t * 0.7), (5 + t * 7) / 64, { alpha: Math.sin(t * Math.PI) * 0.8 });
     }
   }
 
   /** Things on top of a piece: ice, the bubble around a star, the bomb's number. */
-  private cover(p: Piece, a: number) {
+  private cover(p: Piece, { x, y }: View) {
     const g = this.g;
-    const x = lerp(p.px, p.x, a);
-    const y = lerp(p.py, p.y, a);
     if (p.ice > 0) {
       const s = g.get('objects/ice');
       g.spr(s, x, y, (p.r * 1.06) / s.r, { alpha: p.ice > 1 ? 0.86 : 0.62, rot: p.id });
@@ -985,7 +1008,7 @@ export class Stage {
       const w = 1 + Math.sin(this.t * 3 + p.id) * 0.03;
       g.spr(s, x, y, (p.r * 1.03) / s.r, { sx: w, sy: 2 - w });
     }
-    if (p.kind === 'bomb') this.words.draw(String(p.fuse), x - p.r * 0.03, y + p.r * 0.02, p.r * 0.92, { fill: p.fuse <= 3 ? '#e2324f' : '#3a2350', edge: 'rgba(0,0,0,0)' });
+    if (p.kind === 'bomb') this.words.draw(String(p.fuse), x - p.r * 0.03, y + p.r * 0.02, p.r * 0.92, { fill: p.fuse <= 3 ? '#e2324f' : '#3a2350', edge: '' });
   }
 
   private magnets(a: number) {
@@ -1024,23 +1047,23 @@ export class Stage {
       g.spr(g.get('fx/ring'), x, land.y, radiusOf(game.cur) / 54, { alpha: (0.3 + 0.12 * Math.sin(this.t * 5)) * k, tint: game.pieces.some(p => p.id === land.id && p.kind === 'piece' && p.tier === game.cur) ? 0xffe08a : 0xffffff });
     }
     const mood = this.luma === 'idle' ? (this.danger > 0.5 ? 'worried' : this.picking ? 'aim' : 'idle') : this.luma;
-    const u = g.get('luma-ufo/' + mood);
+    const u = this.ships[mood];
     const k = (LUMA_W / u.w) * this.lumaFit;
     // on a short screen the piece hangs in front of the saucer, so that the score does not cover Luma
     const low = clamp(2 * r + 11 + u.h * k - this.above(), 0, r);
-    const ship = () => g.spr({ ...u, cx: u.w / 2, cy: u.h }, x, y - r - 1 + bob + low, k, { rot: tilt, sy: 1 + Math.sin(this.t * 2.6) * 0.01 });
-    const beam = g.get('fx/beam');
-    g.spr({ ...beam, cy: 0 }, x, y - r - 6 + bob + low, 1, { sx: ((r * 2 + 34) / beam.w) * 1.15, sy: (r * 2 + 30 - low) / beam.h, tint: 0xffe9b0, alpha: 0.38, add: true, rot: tilt * 0.5 });
+    const ship = () => g.spr(u, x, y - r - 1 + bob + low, k, { rot: tilt, sy: 1 + Math.sin(this.t * 2.6) * 0.01 });
+    const { beam } = this;
+    g.spr(beam, x, y - r - 6 + bob + low, 1, { sx: ((r * 2 + 34) / beam.w) * 1.15, sy: (r * 2 + 30 - low) / beam.h, tint: 0xffe9b0, alpha: 0.38, add: true, rot: tilt * 0.5 });
     if (low > 0) ship();
     if (playing && this.catchIn > 0) {
       const tier = game.cur;
-      const s = g.get(`pieces-${this.opts.theme}/${tier}`);
+      const s = this.pics[tier];
       const rr = radiusOf(tier) * ease.outBack(this.catchIn, 2.2);
       const px = x + this.aimV * 0.006;
       const py = y + bob * 0.8;
       if (tier === WILD) g.spr(g.get('fx/glow'), px, py, (WILD_RADIUS * 2.6) / 64, { tint: 0xe5b3ff, alpha: 0.6, add: true });
       g.spr(s, px, py, rr / s.r, { rot: -tilt * 1.4 + Math.sin(this.t * 2) * 0.05 });
-      if (this.opts.faces) drawFace(g, FACES[this.opts.theme][tier - 1], px, py, rr, -tilt * 1.4, 'open', { lookY: 1, lookX: tilt * 3, blink: this.t % 3.4 < 0.12 });
+      if (this.opts.faces) drawFace(g, FACES[this.opts.theme][tier - 1], px, py, rr, -tilt * 1.4, { mood: 'open', x: tilt * 3, y: 1, blink: this.t % 3.4 < 0.12 });
     }
     if (low <= 0) ship();
   }

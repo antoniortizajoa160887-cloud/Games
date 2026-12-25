@@ -1,16 +1,9 @@
-/** Small pictures drawn in code: glows, sparks, faces and popup words. */
+/** Small pictures drawn in code: glows, sparks and faces. */
 import type { Gfx } from './gfx';
 
 type Ctx = CanvasRenderingContext2D;
 
 const TAU = Math.PI * 2;
-
-function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')!];
-}
 
 function glow(g: Ctx, x: number, y: number, r: number, stops: [number, string][]) {
   const f = g.createRadialGradient(x, y, 0, x, y, r);
@@ -133,18 +126,21 @@ const FX: Record<string, Cell> = {
   /** bright at the left, gone at the right */
   trail: (g, s) => {
     const img = g.createImageData(s, s);
-    for (let y = 0; y < s; y++) {
-      for (let x = 0; x < s; x++) {
+    const d = img.data;
+    for (let y = 0, i = 0; y < s; y++) {
+      const v = Math.abs(y / s - 0.5) * 2;
+      for (let x = 0; x < s; x++, i += 4) {
         const u = x / s;
-        const v = Math.abs(y / s - 0.5) * 2;
         // a thin streak behind a small round head
         const streak = Math.max(0, 1 - v / (0.11 * (1 - u * 0.8))) * (1 - u) ** 1.2;
-        const head = Math.max(0, 1 - Math.hypot((u - 0.07) * 2, v) / 0.16);
-        const a = Math.min(1, streak + head);
-        img.data.set([255, 255, 255, a * 255], (y * s + x) * 4);
+        const head = Math.max(0, 1 - Math.sqrt(4 * (u - 0.07) * (u - 0.07) + v * v) / 0.16);
+        d[i] = d[i + 1] = d[i + 2] = 255;
+        d[i + 3] = Math.min(1, streak + head) * 255;
       }
     }
-    g.putImageData(img, 0, 0);
+    // this one call does not know about the place of the cell
+    const at = g.getTransform();
+    g.putImageData(img, at.e, at.f);
   },
   beam: (g, s) => {
     // a cone of light that opens downwards
@@ -290,81 +286,36 @@ const FACE: Record<string, Cell> = {
   },
 };
 
-function paintCells(g: Gfx, key: string, cells: Record<string, Cell>, size: number, cols: number) {
-  const names = Object.keys(cells);
-  const map: Record<string, number[]> = {};
-  names.forEach((n, i) => (map[n] = [(i % cols) * size, Math.floor(i / cols) * size, size, size]));
-  g.paint(key, () => {
-    const [c, x] = canvas(cols * size, Math.ceil(names.length / cols) * size);
-    names.forEach((n, i) => {
-      const [t, tx] = canvas(size, size);
-      cells[n](tx, size);
-      x.drawImage(t, (i % cols) * size, Math.floor(i / cols) * size);
-    });
-    return c;
-  }, map);
-}
+const COLS = 6;
 
-/** Call once per canvas. */
+/** Paints all of them side by side into one picture, once per canvas. */
 export function paintBasics(g: Gfx) {
-  if (!g.has('fx')) paintCells(g, 'fx', FX, 128, 6);
-  if (!g.has('face')) paintCells(g, 'face', FACE, 96, 6);
-}
-
-/**
- * Words that pop up over the game. Each text is drawn once into a shared picture and reused;
- * the oldest one makes room when the picture is full.
- */
-export class Words {
-  private slots: { key: string; used: number }[];
-  private map = new Map<string, { i: number; w: number }>();
-  private n = 0;
-  readonly W = 512;
-  readonly H = 72;
-  constructor(private g: Gfx, private rows = 14) {
-    this.slots = Array.from({ length: rows }, () => ({ key: '', used: 0 }));
-    g.paint('words', () => canvas(this.W, this.H * rows)[0]);
+  if (g.has('fx')) return;
+  const cells: Record<string, number[]> = {};
+  const todo: [Cell, number[]][] = [];
+  let y = 0;
+  for (const [sheet, size, list] of [['fx', 128, FX], ['face', 96, FACE]] as const) {
+    Object.entries(list).forEach(([name, cell], i) => {
+      const at = [(i % COLS) * size, y + Math.floor(i / COLS) * size, size, size];
+      cells[`${sheet}/${name}`] = at;
+      todo.push([cell, at]);
+    });
+    y += Math.ceil(Object.keys(list).length / COLS) * size;
   }
-
-  /** Draws text centred at (x, y), `size` high. With `from` and `to` it moves aside to stay between them. */
-  draw(text: string, x: number, y: number, size: number, o: { alpha?: number; fill?: string; edge?: string; rot?: number; sx?: number; sy?: number; from?: number; to?: number } = {}) {
-    const fill = o.fill ?? '#fff7e8';
-    const edge = o.edge ?? '#1a2257';
-    const key = `${text}|${fill}|${edge}`;
-    let e = this.map.get(key);
-    if (!e) {
-      // take the slot that was used longest ago
-      let i = 0;
-      for (let j = 1; j < this.rows; j++) if (this.slots[j].used < this.slots[i].used) i = j;
-      this.map.delete(this.slots[i].key);
-      const [c, t] = canvas(this.W, this.H);
-      const px = 46;
-      t.font = `800 ${px}px Baloo, "Baloo 2", sans-serif`;
-      const w = Math.min(this.W, t.measureText(text).width + 22);
-      t.textBaseline = 'middle';
-      t.textAlign = 'center';
-      t.lineJoin = 'round';
-      t.strokeStyle = edge;
-      t.lineWidth = 11;
-      t.strokeText(text, this.W / 2, this.H / 2 + 4, this.W - 16);
-      const f = t.createLinearGradient(0, 14, 0, this.H - 12);
-      const [a, b] = fill.split('>');
-      f.addColorStop(0, a);
-      f.addColorStop(1, b ?? a);
-      t.fillStyle = f;
-      t.fillText(text, this.W / 2, this.H / 2 + 4, this.W - 16);
-      this.g.patch('words', c, 0, i * this.H);
-      e = { i, w };
-      this.slots[i] = { key, used: 0 };
-      this.map.set(key, e);
+  g.paint('fx', () => {
+    const c = document.createElement('canvas');
+    c.width = COLS * 128;
+    c.height = y;
+    const x = c.getContext('2d')!;
+    for (const [cell, [cx, cy, size]] of todo) {
+      x.save();
+      x.translate(cx, cy);
+      x.beginPath();
+      x.rect(0, 0, size, size);
+      x.clip();
+      cell(x, size);
+      x.restore();
     }
-    this.slots[e.i].used = ++this.n;
-    const half = (e.w * size) / 92;
-    if (o.to !== undefined) x = Math.min(x, o.to - half);
-    if (o.from !== undefined) x = Math.max(x, o.from + half);
-    const all = this.g.get('words');
-    const H = this.H * this.rows;
-    const s = { ...all, u0: 0.5 - e.w / 2 / this.W, u1: 0.5 + e.w / 2 / this.W, v0: (e.i * this.H + 1) / H, v1: ((e.i + 1) * this.H - 1) / H, w: e.w, h: this.H - 2, cx: e.w / 2, cy: this.H / 2 };
-    this.g.spr(s, x, y, size / 46, { alpha: o.alpha, rot: o.rot, sx: o.sx, sy: o.sy });
-  }
+    return c;
+  }, cells);
 }

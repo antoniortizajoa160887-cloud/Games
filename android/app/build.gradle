@@ -17,8 +17,8 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // One fixed debug key (committed on purpose: this is a personal, sideloaded app) so a newer
-    // APK built on any machine can update the installed one instead of failing on a key mismatch.
+    // One fixed key (committed on purpose: this is a personal, sideloaded app) so a newer APK built
+    // on any machine can update the installed one instead of failing on a key mismatch.
     signingConfigs {
         debug {
             storeFile file('stellardrop-debug.keystore')
@@ -31,7 +31,9 @@ android {
         debug {
             signingConfig signingConfigs.debug
         }
+        // The one that is published: Android runs an app much slower when it can be debugged.
         release {
+            signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

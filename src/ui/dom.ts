@@ -69,16 +69,25 @@ export function setPic(el: HTMLElement, name: string) {
   el.style.backgroundPosition = `${info.w === w ? 0 : (x / (info.w - w)) * 100}% ${info.h === hh ? 0 : (y / (info.h - hh)) * 100}%`;
 }
 
+/** Writes a text, but only a new one: the page is laid out again even for the same text. */
+export function write(el: Element, text: string) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
 export function clear(el: Element) {
   el.replaceChildren();
   return el;
 }
 
-/** Runs an animation again from the start. */
+/**
+ * Runs an animation again from the start. The class is away for a moment, so that the browser notices;
+ * asking it to measure the page instead would hold up a running game.
+ */
 export function replay(el: HTMLElement, cls: string) {
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
+  if (el.classList.contains(cls)) {
+    el.classList.remove(cls);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add(cls)));
+  } else el.classList.add(cls);
 }
 
 export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));

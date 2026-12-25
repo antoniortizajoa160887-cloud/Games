@@ -13,7 +13,7 @@ import { profile, save, saveNow } from '../save/store';
 import { Game, PULSE_AT, type Piece } from '../sim/game';
 import type { AttackId, GameEvent, Goal } from '../sim/types';
 import { enterGame, exitGame, hud, live, openSheet, preload, quality, sheetsOpen, surface, syncCoins, toast, view, type Screen, type Sheet } from '../ui/app';
-import { clear, h, pic, replay, setPic, wait } from '../ui/dom';
+import { clear, h, pic, replay, setPic, wait, write } from '../ui/dom';
 import { openGuide, wantsGuide } from '../ui/howto';
 import { tellNews } from '../ui/news';
 import { btn, glyph, round } from '../ui/parts';
@@ -74,6 +74,7 @@ export class Play implements Screen {
   private medal: NextMedal | null = null;
   private wishNo = 0;
   private wish: Wish | null = null;
+  private wishGot = 0;
   private keyDir = 0;
   private beep = 0;
   private lastSec = -1;
@@ -81,7 +82,8 @@ export class Play implements Screen {
   private zenRescue = false;
   private litDrops = 0;
   private ui: Record<string, HTMLElement> = {};
-  private seenHud = '';
+  /** the numbers that the HUD shows now */
+  private seen: number[] = [];
   private offs: (() => void)[] = [];
 
   static async open(mode: Mode, level: number, fresh = false): Promise<Play | null> {
@@ -133,11 +135,11 @@ export class Play implements Screen {
     this.over = this.pending = this.aiming = false;
     this.paused = this.bought = this.coins = this.coach = 0;
     this.lastSec = -1;
-    this.stage.quality = quality();
+    this.quality();
     this.stage.setGame(this.game, this.opts());
     hud().classList.toggle('tight', this.stage.tight);
     this.stage.running = true;
-    this.seenHud = '';
+    this.seen.length = 0;
     if (import.meta.env.DEV) Object.assign(window, { play: this, game: this.game, stage: this.stage });
   }
 
@@ -174,9 +176,17 @@ export class Play implements Screen {
     for (const f of this.offs) f();
   }
 
+  draw() {
+    this.stage.draw();
+  }
+
+  quality() {
+    this.stage.quality = quality();
+  }
+
   resize() {
     Object.assign(this.stage.opts, this.opts());
-    this.stage.quality = quality();
+    this.quality();
     this.stage.layout();
     hud().classList.toggle('tight', this.stage.tight);
   }
@@ -192,17 +202,14 @@ export class Play implements Screen {
 
   private touches() {
     const el = this.el;
-    const box = () => el.getBoundingClientRect();
-    const at = (e: PointerEvent) => {
-      const b = box();
-      return { x: e.clientX - b.left, y: e.clientY - b.top };
-    };
-    const aim = (e: PointerEvent) => this.game.setAim(this.stage.toDome(at(e).x, 0).x);
+    // measured once per touch: asking the page for every small move of the finger takes time
+    let box = { left: 0, top: 0 };
+    const aim = (e: PointerEvent) => this.game.setAim(this.stage.toDome(e.clientX - box.left, 0).x);
     el.addEventListener('pointerdown', e => {
       if (!e.isPrimary || this.over || this.paused) return;
+      box = el.getBoundingClientRect();
       if (this.stage.picking) {
-        const p = at(e);
-        const hit = this.stage.hit(p.x, p.y);
+        const hit = this.stage.hit(e.clientX - box.left, e.clientY - box.top);
         if (hit && this.stage.picking.ok(hit)) this.stage.picking.done(hit);
         return;
       }
@@ -329,32 +336,53 @@ export class Play implements Screen {
     ui.tools = h('div', { class: 'tools' }, item('pin'), item('swap'), item('wand'), ui.pulse);
     ui.hint = h('div', { class: 'hint' });
     box.append(h('div', { class: 'hudtop ' + this.mode }, pause, ui.mid, ui.right), h('div', { class: 'hudrow' }, ui.pocket, ui.marks ?? null, ui.queue), ui.tools, ui.hint);
-    this.seenHud = '';
+    this.seen.length = 0;
     this.paint();
+  }
+
+  /** True when one of the numbers that the HUD shows is a new one. */
+  private news(): boolean {
+    const g = this.game;
+    let i = 0;
+    let news = false;
+    const look = (n: number) => {
+      if (this.seen[i] !== n) news = true;
+      this.seen[i++] = n;
+    };
+    for (const n of g.queue) look(n);
+    for (const o of g.goals) look(o.left);
+    look(g.left - this.litDrops);
+    look(g.score);
+    look(g.pocket);
+    look(+g.held);
+    look(g.pulses);
+    look(g.charge);
+    look(g.hp);
+    look(g.turns);
+    if (this.mode === 'rush') look(Math.ceil(g.time));
+    return news;
   }
 
   /** Updates only what has changed. */
   private paint() {
+    if (!this.news()) return;
     const g = this.game;
     const ui = this.ui;
-    const key = [g.left - this.litDrops, g.score, g.pocket, g.held, g.queue.join(), g.pulses, g.charge, g.hp, g.turns, g.goals.map(o => `${o.left}.${o.pending}`).join(), this.mode === 'rush' ? Math.ceil(g.time) : 0, this.wish?.got].join('|');
-    if (key === this.seenHud) return;
-    this.seenHud = key;
     if (ui.left) {
       const n = Math.max(0, g.left - this.litDrops);
-      ui.left.textContent = String(n);
+      write(ui.left, String(n));
       ui.right.classList.toggle('low', n <= 5 && g.status === 'play');
     }
     if (ui.time) {
-      ui.time.textContent = clock(Math.ceil(g.time));
+      write(ui.time, clock(Math.ceil(g.time)));
       ui.right.classList.toggle('low', g.time <= 10);
     }
-    if (ui.score) ui.score.textContent = num(g.score);
+    if (ui.score) write(ui.score, num(g.score));
     this.medal?.set(g.score);
     const best = Math.max(profile.best[this.mode] ?? 0, g.score);
-    if (ui.sub && this.mode !== 'daily') ui.sub.textContent = best ? `${t('best')} ${num(best)}` : '';
+    if (ui.sub && this.mode !== 'daily') write(ui.sub, best ? `${t('best')} ${num(best)}` : '');
     if (this.mode === 'daily') {
-      ui.sub.textContent = `${t('daily.today')} ${num(Math.max(profile.daily.best, g.score))}`;
+      write(ui.sub, `${t('daily.today')} ${num(Math.max(profile.daily.best, g.score))}`);
       const marks = dayOf(profile.daily.key).marks;
       (ui.marks.querySelector('.track b') as HTMLElement).style.width = `${clamp01(g.score / marks[2]) * 100}%`;
       marks.forEach((m, i) => ui.marks.querySelector('.mk' + i)!.classList.toggle('on', g.score >= m));
@@ -368,7 +396,7 @@ export class Play implements Screen {
             el.classList.add('ok');
             clear(b).append(glyph('check'));
           }
-        } else b.textContent = o.goal.t === 'chain' ? `x${o.goal.n}` : String(o.left);
+        } else write(b, o.goal.t === 'chain' ? `x${o.goal.n}` : String(o.left));
       });
     }
     ui.pocketPic.style.display = g.pocket ? '' : 'none';
@@ -378,7 +406,7 @@ export class Play implements Screen {
     this.small(ui.n2, g.queue[1]);
     ui.pulse.classList.toggle('on', g.pulses > 0);
     ui.pulse.style.setProperty('--p', String(g.pulses >= 2 ? 1 : g.charge / PULSE_AT));
-    ui.pulse.querySelector('i')!.textContent = g.pulses ? String(g.pulses) : '';
+    write(ui.pulse.querySelector('i')!, g.pulses ? String(g.pulses) : '');
     if (ui.turns) this.drawTurns();
   }
 
@@ -410,8 +438,12 @@ export class Play implements Screen {
       this.ui.hp.style.width = '100%';
       this.ui.hpText.textContent = num(g.hp);
     }
-    const box = clear(this.ui.turns);
-    if (!g.plan || g.hp <= 0) return;
+    const box = this.ui.turns;
+    const now = g.plan && g.hp > 0 ? `${g.plan} ${g.turns}` : '';
+    if (box.dataset.now === now) return;
+    box.dataset.now = now;
+    clear(box);
+    if (!g.plan || !now) return;
     box.append(pic(ATTACK_PIC[g.plan]));
     for (let i = 0; i < g.cfg.boss!.every; i++) box.append(h('i', { class: i < g.turns ? 'on' : '' }));
     box.classList.toggle('soon', g.turns <= 2);
@@ -419,6 +451,7 @@ export class Play implements Screen {
 
   private drawWish() {
     const w = this.wish!;
+    this.wishGot = w.got;
     clear(this.ui.wish).append(
       h('div', w.kind === 'make' ? pic(`pieces-${this.theme}/${w.tier}`) : pic('icons/magnet'), h('b', { class: 'num' }, w.kind === 'make' ? (w.n > 1 ? `${w.got}/${w.n}` : 'x1') : `x${w.n}`)),
       h('small', t('play.wish'), pic('icons/coin'), String(wishCoins(this.wishNo))),
@@ -768,7 +801,7 @@ export class Play implements Screen {
       default:
     }
     if (this.wish && !this.over && hear(this.wish, e, g)) this.granted();
-    else if (this.wish && e.e === 'merge') this.drawWish();
+    else if (this.wish && this.wish.got !== this.wishGot) this.drawWish();
   }
 
   private goalStep() {

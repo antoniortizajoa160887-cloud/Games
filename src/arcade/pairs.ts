@@ -1,9 +1,10 @@
 /** Star Pairs: remember where the pictures are. */
 import { sound, type Track } from '../audio/audio';
-import { clamp01, damp, ease, lerp } from '../core/math';
+import { clamp01, damp, ease } from '../core/math';
 import { Rng } from '../core/rng';
 import { FACES as LOOK, THEMES, TINTS } from '../data/themes';
 import { drawFace } from '../engine/face';
+import { middle } from '../engine/gfx';
 import { t } from '../i18n';
 import { buzz } from '../platform/native';
 import { profile } from '../save/store';
@@ -245,11 +246,11 @@ export class PairsGame extends Arcade {
       g.spr(g.get('fx/shadow'), v.x, v.y + cw * 0.12, (cw * 0.78) / 64, { sy: 1.32, sx, alpha: 0.55 });
       if (v.glow > 0.02) g.spr(g.get('fx/glow'), x, y, (cw * 1.15) / 64, { tint: 0xffe7a0, alpha: v.glow, add: true, sy: 1.3 });
       if (!open) {
-        g.spr({ ...back, cx: back.w / 2, cy: back.h / 2 }, x, y, k, { sx, rot });
+        g.spr(middle(back), x, y, k, { sx, rot });
         return;
       }
       const front = g.get(done ? 'cards/match' : 'cards/front');
-      g.spr({ ...front, cx: front.w / 2, cy: front.h / 2 }, x, y, k, { sx, rot });
+      g.spr(middle(front), x, y, k, { sx, rot });
       const theme = THEMES[Math.floor(face / 12)];
       const n = (face % 12) + 1;
       const s = g.get(`pieces-${theme}/${n}`);
@@ -257,7 +258,7 @@ export class PairsGame extends Arcade {
       // the whole picture fits into the card, whatever sticks out of the round body
       const r = Math.min(cw * 0.36, (cw * 0.4 * s.r) / body) * (1 + v.hop * 0.1);
       g.spr(s, x, y, r / s.r, { sx, rot });
-      if (faces && sx > 0.5) drawFace(g, LOOK[theme][n - 1], x, y, r, rot, v.wrong > 0.35 ? 'worry' : done || v.glow > 0.3 ? 'joy' : 'open', { alpha: lerp(0, 1, clamp01((sx - 0.5) * 2.5)) });
+      if (faces && sx > 0.5) drawFace(g, LOOK[theme][n - 1], x, y, r, rot, { mood: v.wrong > 0.35 ? 'worry' : done || v.glow > 0.3 ? 'joy' : 'open', alpha: clamp01((sx - 0.5) * 2.5) });
     });
     // a soft light over the table while the cards are dealt
     if (this.busy > 0 && this.leaving) g.spr(g.get('fx/glow'), this.room.w / 2, this.grid.y + this.grid.h / 2, (this.grid.w * 0.8 * ease.outQuad(clamp01(this.busy))) / 64, { tint: 0xffe7a0, alpha: 0.18, add: true });

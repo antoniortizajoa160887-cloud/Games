@@ -77,13 +77,18 @@ export function connected(g: Graph): boolean {
   return seen.size === g.nodes.length;
 }
 
-/** May a line be added between two stars? It must be easy to see and to hit. */
+/** Could there ever be a line between two stars? It must not be too long, or pass another star too closely. */
+function roomy(nodes: [number, number][], a: number, b: number): boolean {
+  const A = nodes[a];
+  const B = nodes[b];
+  return len(A, B) <= 0.66 && !nodes.some((n, i) => i !== a && i !== b && offLine(n, A, B) < CLEAR);
+}
+
+/** May a line be added between two roomy stars? It must be easy to see and to hit. */
 function fits(g: Graph, a: number, b: number): boolean {
-  if (a === b || g.edges.some(([p, q]) => (p === a && q === b) || (p === b && q === a))) return false;
+  if (g.edges.some(([p, q]) => (p === a && q === b) || (p === b && q === a))) return false;
   const A = g.nodes[a];
   const B = g.nodes[b];
-  if (len(A, B) > 0.66) return false;
-  if (g.nodes.some((n, i) => i !== a && i !== b && offLine(n, A, B) < CLEAR)) return false;
   let crossings = 0;
   for (const [p, q] of g.edges) {
     const P = g.nodes[p];
@@ -111,12 +116,11 @@ export function makePuzzle(id: SkyId, rng: Rng, extra: number): Graph | null {
   if (n < 4 || !base.edges.length) return null;
   let best: Graph | null = null;
   let least = 1e9;
-  const pairs: [number, number][] = [];
-  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) pairs.push([a, b]);
-  const short = (g: Graph, [a, b]: [number, number]) => len(g.nodes[a], g.nodes[b]) + rng.next() * 0.45;
+  const pairs: { p: [number, number]; long: number; ok: boolean }[] = [];
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) pairs.push({ p: [a, b], long: len(base.nodes[a], base.nodes[b]), ok: roomy(base.nodes, a, b) });
   for (let tries = 0; tries < 220; tries++) {
     const g: Graph = { ...base, edges: [...base.edges] };
-    const order = pairs.map(p => ({ p, v: short(g, p) })).sort((x, y) => x.v - y.v).map(x => x.p);
+    const order = pairs.map(({ p, long, ok }) => ({ p, ok, v: long + rng.next() * 0.45 })).filter(x => x.ok).sort((x, y) => x.v - y.v).map(x => x.p);
     // first some lines between any stars, then lines that make the odd ones even
     const free = Math.max(0, n + extra - g.edges.length - Math.max(0, odd(g).length - 2) / 2);
     let more = rng.int(free + 1);
@@ -127,15 +131,16 @@ export function makePuzzle(id: SkyId, rng: Rng, extra: number): Graph | null {
       more--;
     }
     let left = odd(g);
+    let whole = connected(g);
     for (const [a, b] of order) {
-      if (left.length <= 2 && connected(g)) break;
-      const joins = !connected(g);
-      if (!joins && !(left.includes(a) && left.includes(b))) continue;
+      if (left.length <= 2 && whole) break;
+      if (whole && !(left.includes(a) && left.includes(b))) continue;
       if (!fits(g, a, b)) continue;
       g.edges.push([a, b]);
       left = odd(g);
+      whole = connected(g);
     }
-    if (left.length > 2 || !connected(g)) continue;
+    if (left.length > 2 || !whole) continue;
     const off = Math.abs(g.edges.length - n - extra);
     if (off > 1) continue;
     // short lines and few crossings look best
@@ -183,11 +188,15 @@ export function puzzle(seed: number, step: number, not: SkyId[] = []): Graph {
   return makePuzzle('Ori', rng, 3)!;
 }
 
-/** The three puzzles of a day. */
+let made = { day: '', graphs: [] as Graph[] };
+
+/** The three puzzles of a day. They take a moment to make, so the last three are kept. */
 export function daily(day: string): Graph[] {
-  const out: Graph[] = [];
-  for (let step = 0; step < 3; step++) out.push(puzzle(hashSeed(`lines ${day} ${step}`), step, out.map(g => g.sky)));
-  return out;
+  if (made.day === day) return made.graphs;
+  const graphs: Graph[] = [];
+  for (let step = 0; step < 3; step++) graphs.push(puzzle(hashSeed(`lines ${day} ${step}`), step, graphs.map(g => g.sky)));
+  made = { day, graphs };
+  return graphs;
 }
 
 /** The line that the player draws. */

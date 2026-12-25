@@ -3,6 +3,7 @@ import { sound } from '../audio/audio';
 import { TAU } from '../core/math';
 import { LEVEL_COUNT, LEVELS, PER_WORLD, worldOf, WORLDS } from '../data/levels';
 import { t, tk } from '../i18n';
+import { idle } from '../platform/idle';
 import { nextLevel } from '../save/finish';
 import { profile } from '../save/store';
 import { preload, view, type Screen } from './app';
@@ -18,20 +19,36 @@ export function map(): Screen {
   const scroll = h('div', { class: 'scroll' });
   el.append(scroll, topbar());
   const now = nextLevel() || LEVEL_COUNT;
+  // the whole way has more than a thousand parts, so a world is filled when it comes close to the screen,
+  // or else when there is nothing to do
+  let empty: ((() => void) | null)[] = [];
+  const fill = (wi: number) => {
+    empty[wi]?.();
+    empty[wi] = null;
+  };
+  const near = new IntersectionObserver(list => {
+    for (const e of list) if (e.isIntersecting) fill(Number((e.target as HTMLElement).dataset.world));
+  }, { root: scroll, rootMargin: '100% 0px' });
+  const others = () => {
+    const wi = empty.findIndex(Boolean);
+    if (wi < 0 || !el.isConnected) return;
+    fill(wi);
+    idle(others, 3000);
+  };
+  const later = () => setTimeout(() => idle(others, 3000), 600);
   const build = () => {
+    near.disconnect();
     scroll.replaceChildren();
+    empty = [];
     const u = view.u;
     const w = view.w;
     const gap = 98 * u;
     const foot = 276 * u;
     const head = 84 * u;
-    for (let wi = WORLDS.length - 1; wi >= 0; wi--) {
+    const tall = foot + gap * (PER_WORLD + 0.25) + head;
+    const furnish = (sec: HTMLElement, wi: number) => {
       const world = WORLDS[wi];
-      const tall = foot + gap * (PER_WORLD + 0.25) + head;
-      const got = profile.stars.slice(wi * PER_WORLD, (wi + 1) * PER_WORLD);
-      const lit = got.filter(s => s > 0).length;
-      const open = now > wi * PER_WORLD;
-      const sec = h('section', { class: `world ${world.id} ${open ? '' : 'shut'}`, style: `height:${tall}px` }, h('div', { class: 'sky', style: `height:${view.h}px;background-image:url(${import.meta.env.BASE_URL}art/bg-${world.id}.webp)` }));
+      const lit = profile.stars.slice(wi * PER_WORLD, (wi + 1) * PER_WORLD).filter(s => s > 0).length;
       const spot = (i: number) => ({ x: w * (0.5 + 0.29 * Math.sin((i * TAU) / 5.2 + wi * 1.4)), y: tall - foot - gap * (i + 0.6) });
       // the path
       let d = '';
@@ -69,14 +86,21 @@ export function map(): Screen {
           state === 'done' ? [h('i', { class: 'no num' }, String(level)), stars(have)] : null, state === 'now' ? pic('luma-ufo/idle', spot(i + 1).x > p.x ? 'ship left' : 'ship') : null); // beside the way on, not over it
         sec.append(node);
       }
-      sec.append(h('div', { class: 'gate', style: `height:${foot}px` }, pic('isles/' + world.id), h('div', { class: 'ribbon' }, h('h2', tk('world.' + world.id)), h('small', `${tk(`world.${world.id}.sub`)} · ${lit}/${PER_WORLD}`))));
+      sec.append(h('div', { class: 'gate', style: `height:${foot}px` }, h('i', pic('isles/' + world.id)), h('div', { class: 'ribbon' }, h('h2', tk('world.' + world.id)), h('small', `${tk(`world.${world.id}.sub`)} · ${lit}/${PER_WORLD}`))));
       // clouds hide the seam to the world above
       sec.append(h('div', { class: 'seam' }, pic('sky/c1'), pic('sky/c5'), pic('sky/c2'), pic('sky/c4')));
+    };
+    for (let wi = WORLDS.length - 1; wi >= 0; wi--) {
+      const world = WORLDS[wi];
+      const sec = h('section', { class: `world ${world.id} ${now > wi * PER_WORLD ? '' : 'shut'}`, style: `height:${tall}px`, 'data-world': String(wi) }, h('div', { class: 'sky', style: `height:${view.h}px;background-image:url(${import.meta.env.BASE_URL}art/bg-${world.id}.webp)` }));
+      empty[wi] = () => furnish(sec, wi);
       scroll.append(sec);
+      near.observe(sec);
     }
   };
   build();
   const center = (level: number, smooth = false) => {
+    fill(worldOf(level));
     const node = scroll.querySelector<HTMLElement>(`[data-level="${level}"]`);
     if (!node) return;
     const sec = node.parentElement!;
@@ -93,10 +117,13 @@ export function map(): Screen {
       if (from !== now) setTimeout(() => center(now, true), 500);
       lastSeen = now;
       void preload(['bg-sea', 'bg-gems', 'bg-sweets', 'bg-space']);
+      later();
     },
+    leave: () => near.disconnect(),
     resize() {
       build();
       center(now);
+      later();
     },
   };
 }

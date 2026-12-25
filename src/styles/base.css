@@ -60,6 +60,13 @@ h1, h2, h3, .num { font-family: var(--display); font-weight: 800; line-height: 1
 .screen { position: absolute; inset: 0; overflow: clip; animation: fade .22s ease-out; }
 @keyframes fade { from { opacity: 0; } }
 
+/*
+ * What moves all the time only changes `transform` and `opacity`: the graphics chip does that alone, and the
+ * page is not painted again. That holds as long as only one animation changes them on the same thing. A shadow
+ * made with `filter` belongs on something that stands still, inside of the thing that moves; on the moving thing
+ * itself it is worked out again for every picture. And nothing moves while nobody can see it.
+ */
+
 /* ------------------------------------------------------------ pictures and glyphs */
 .pic { display: inline-block; flex: none; width: 2.4rem; background-repeat: no-repeat; vertical-align: middle; }
 .pic.dark { filter: brightness(0) opacity(.28); }
@@ -87,9 +94,9 @@ h1, h2, h3, .num { font-family: var(--display); font-weight: 800; line-height: 1
 .btn .pic { width: 2.6rem; margin: -.4rem 0; filter: drop-shadow(0 .15rem .15rem rgba(0, 0, 0, .25)); }
 .btn.small .pic { width: 2.1rem; }
 a.btn { text-decoration: none; }
-.btn.glow { isolation: isolate; }
-.btn.glow::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .75) 50%, transparent 62%) no-repeat -160% 0 / 100% 100%; animation: shine 3.4s infinite; }
-@keyframes shine { 0%, 55% { background-position: -160% 0; } 90%, 100% { background-position: 260% 0; } }
+.btn.glow { isolation: isolate; overflow: clip; }
+.btn.glow::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .75) 50%, transparent 62%); transform: translateX(-100%); animation: shine 3.4s infinite; }
+@keyframes shine { 0%, 55% { transform: translateX(-100%); } 90%, 100% { transform: translateX(100%); } }
 
 .round {
   display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: 50%; color: #fff; font-size: 2.2rem;
@@ -182,8 +189,9 @@ a.btn { text-decoration: none; }
 #clouds.shut .pic { transform: translate(-50%, -50%); }
 #clouds.shut .veil { opacity: 1; transition-delay: .12s; }
 #clouds .wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 1.2rem; opacity: 0; transition: opacity .3s; font: 800 1.9rem/1 var(--display); color: #fff; text-shadow: 0 .2rem .8rem rgba(70, 50, 130, .6); }
-#clouds .wait .pic { position: static; width: 11rem; transform: none; animation: float 2.4s ease-in-out infinite; }
+#clouds .wait .pic { position: static; width: 11rem; transform: none; }
 #clouds.slow .wait { opacity: 1; }
+#clouds.slow .wait .pic { animation: float 2.4s ease-in-out infinite; }
 @keyframes float { 0%, 100% { transform: none; } 50% { transform: translateY(-.8rem); } }
 
 .fly { position: absolute; z-index: 60; width: 2.6rem; pointer-events: none; }

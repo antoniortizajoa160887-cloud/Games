@@ -1,4 +1,5 @@
 /** Music that loops without a gap, and the sounds of the game. */
+import { idle } from '../platform/idle';
 import { RATE, RECIPES, type MadeSound } from './synth';
 
 export type Track = 'home' | 'space' | 'sea' | 'gems' | 'sweets' | 'boss' | 'rush' | 'zen' | 'arcade';
@@ -31,6 +32,9 @@ const TRACKS: Record<Track, { lap: number; notes: number[] }> = {
   arcade: { lap: 54.311043, notes: G_MAJOR },
 };
 const LAP_FROM = 0.12;
+/** steps from the middle to the far left or right, and how far each one goes */
+const SIDES = 3;
+const SIDE = 0.15;
 
 const url = (file: string) => `${import.meta.env.BASE_URL}audio/${file}`;
 
@@ -45,6 +49,8 @@ class Sound {
   private musicBus!: GainNode;
   private tone!: BiquadFilterNode;
   private sfxBus!: GainNode;
+  /** where a sound can come from, from left to right */
+  private places: AudioNode[] = [];
   private clips = new Map<SoundName, AudioBuffer>();
   private songs = new Map<Track, Promise<AudioBuffer>>();
   private deck: Deck | null = null;
@@ -82,6 +88,13 @@ class Sound {
     this.musicBus.connect(this.tone).connect(limit);
     this.sfxBus = ctx.createGain();
     this.sfxBus.connect(limit);
+    this.places = Array.from({ length: SIDES * 2 + 1 }, (_, i) => {
+      if (i === SIDES || !ctx.createStereoPanner) return this.sfxBus;
+      const p = ctx.createStereoPanner();
+      p.pan.value = (i - SIDES) * SIDE;
+      p.connect(this.sfxBus);
+      return p;
+    });
     this.setVolume(this.volume.music, this.volume.sfx);
 
     const wake = () => {
@@ -95,32 +108,45 @@ class Sound {
     this.fill();
   }
 
-  /** Makes the sounds one by one while nothing else is happening. */
+  /** Gets all sounds: the small ones from a thread of their own, then the recorded ones. */
   private fill() {
-    const made = Object.keys(RECIPES) as MadeSound[];
+    const names = Object.keys(RECIPES) as MadeSound[];
     const files = Object.keys(FILES) as Recorded[];
-    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 30));
     const next = () => {
-      const name = made.shift();
+      const name = names.find(n => !this.clips.has(n));
       if (name) {
-        this.make(name);
-        idle(next);
+        // without such a thread they are made here, one by one between other things
+        this.keep(name, RECIPES[name]());
+        idle(next, 400);
         return;
       }
       const file = files.shift();
-      if (file) void this.record(file).finally(() => idle(next));
+      if (file) void this.record(file).finally(() => idle(next, 400));
     };
-    idle(next);
+    try {
+      const maker = new Worker(new URL('./maker.ts', import.meta.url), { type: 'module' });
+      const done = () => {
+        clearTimeout(limit);
+        maker.onmessage = maker.onerror = null;
+        maker.terminate();
+        next();
+      };
+      // whatever happens to it, the game does not stay silent
+      const limit = setTimeout(done, 5000);
+      maker.onerror = done;
+      maker.onmessage = ({ data: [name, d] }: MessageEvent<[MadeSound, Float32Array]>) => {
+        this.keep(name, d);
+        if (name === names[names.length - 1]) done();
+      };
+    } catch {
+      idle(next, 400);
+    }
   }
 
-  private make(name: MadeSound): AudioBuffer {
-    const old = this.clips.get(name);
-    if (old) return old;
-    const d = RECIPES[name]();
+  private keep(name: MadeSound, d: Float32Array) {
     const b = this.ctx!.createBuffer(1, d.length, RATE);
     b.getChannelData(0).set(d);
     this.clips.set(name, b);
-    return b;
   }
 
   private async record(name: Recorded) {
@@ -241,7 +267,7 @@ class Sound {
     // the same sound twice at once is only louder, not better
     const gap = o.gap ?? 0.03;
     if (now - (this.lastAt.get(name) ?? -1) < gap && !o.delay) return null;
-    const buf = this.clips.get(name) ?? (name in RECIPES ? this.make(name as MadeSound) : null);
+    const buf = this.clips.get(name);
     if (!buf || this.voices > 26) return null;
     this.lastAt.set(name, now);
     const src = ctx.createBufferSource();
@@ -249,12 +275,8 @@ class Sound {
     src.playbackRate.value = o.rate ?? 1;
     const g = ctx.createGain();
     g.gain.value = o.vol ?? 1;
-    src.connect(g);
-    if (o.pan && ctx.createStereoPanner) {
-      const p = ctx.createStereoPanner();
-      p.pan.value = Math.max(-1, Math.min(1, o.pan));
-      g.connect(p).connect(this.sfxBus);
-    } else g.connect(this.sfxBus);
+    const side = Math.max(-SIDES, Math.min(SIDES, Math.round((o.pan ?? 0) / SIDE)));
+    src.connect(g).connect(this.places[SIDES + side]);
     this.voices++;
     src.onended = () => {
       this.voices--;

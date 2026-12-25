@@ -2,6 +2,7 @@
 import { sound, type Track } from '../audio/audio';
 import { clamp01, damp, ease, lerp } from '../core/math';
 import { Rng } from '../core/rng';
+import { middle } from '../engine/gfx';
 import { t } from '../i18n';
 import { buzz } from '../platform/native';
 import { pic } from '../ui/dom';
@@ -374,7 +375,6 @@ export class GemsGame extends Arcade {
         y += (Y(b) - Y(a)) * nudge * c * 0.13;
       }
     }
-    const mid = { ...s, cx: s.w / 2, cy: s.h / 2 };
     const { power } = v.gem;
     const tint = GEM_TINTS[v.gem.kind];
     const time = this.host.t;
@@ -384,7 +384,7 @@ export class GemsGame extends Arcade {
       if (power === 'bomb') g.spr(g.get('fx/halo'), x, y, (c * (0.58 + beat * 0.05)) / 64, { tint: 0xfff0b8, alpha: 0.9 * alpha, add: true });
     }
     const sq = v.squash;
-    g.spr(mid, x, y + sq * c * 0.3, k, { alpha, sx: 1 + sq, sy: 1 - sq, rot: power === 'star' ? Math.sin(time * 2) * 0.12 : 0, white: v.out > 0 ? Math.max(0, 0.9 - v.out * 1.2) : 0 });
+    g.spr(middle(s), x, y + sq * c * 0.3, k, { alpha, sx: 1 + sq, sy: 1 - sq, rot: power === 'star' ? Math.sin(time * 2) * 0.12 : 0, white: v.out > 0 ? Math.max(0, 0.9 - v.out * 1.2) : 0 });
     if (v.out > 0) return;
     if (power === 'row' || power === 'col') {
       const p = 1 + 0.08 * Math.sin(time * 6 + v.gem.id);
