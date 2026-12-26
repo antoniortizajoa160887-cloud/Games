@@ -39,4 +39,4 @@ npm run build      # the finished web game in dist/
 
 GitHub Actions builds the APK (`.github/workflows/android.yml`): a push to the main branch publishes `apk-latest`, a pull request publishes `apk-preview`. To build it on your own computer you need Android Studio: `npm run android:sync`, then `npm run android:open`.
 
-[DESIGN.md](DESIGN.md) explains how the game is put together, [tools/art](tools/art/README.md) and [tools/audio](tools/audio/README.md) where the pictures and the music come from.
+[DEPLOY.md](DEPLOY.md) explains how the web version gets on the server, [DESIGN.md](DESIGN.md) how the game is put together, [tools/art](tools/art/README.md) and [tools/audio](tools/audio/README.md) where the pictures and the music come from.
